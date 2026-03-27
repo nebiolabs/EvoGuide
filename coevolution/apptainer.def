@@ -1,0 +1,14 @@
+Bootstrap: docker
+From: condaforge/miniforge3:24.9.2-0
+
+%files
+bin /opt
+
+%environment
+export LD_LIBRARY_PATH=/opt/conda/lib:$LD_LIBRARY_PATH
+
+%post
+cd /opt/bin
+conda config --set ssl_verify false
+conda env update --name base --file environment.yml
+

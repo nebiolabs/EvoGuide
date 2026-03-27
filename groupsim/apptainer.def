@@ -1,0 +1,12 @@
+Bootstrap: docker
+From: condaforge/miniforge3:24.9.2-0
+
+%files
+bin /opt
+
+
+
+%post
+cd /opt/bin
+conda config --set ssl_verify false
+conda env update --name base --file environment.yml

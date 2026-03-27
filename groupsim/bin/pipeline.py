@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""
+GroupSim Dashboard Pipeline
+
+Generate interactive HTML dashboards for GroupSim analysis.
+Accepts a groups file (XLSX, CSV, or TSV) with group definitions.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import List, Optional
+
+# Add current directory to path to import scoring modules
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    from groupsim_adapter import MSA, score_1d, score_2d
+except ImportError:
+    print("Error: Could not import groupsim_adapter.py. Make sure it's in the same directory.")
+    sys.exit(1)
+
+try:
+    from parse_groups_file import parse_groups_file
+except ImportError:
+    print("Error: Could not import parse_groups_file.py. Make sure it's in the same directory.")
+    sys.exit(1)
+
+from html_generators import (
+    generate_groupsim_1d_dashboard,
+    generate_groupsim_2d_dashboard,
+    generate_navigation
+)
+
+
+@dataclass
+class AnalysisConfig:
+    """Configuration for GroupSim analysis parameters"""
+    group_gap_cutoff: float = 0.5
+    column_gap_cutoff: float = 0.3
+    cons_win_len: int = 3
+    lamb: float = 0.7
+    max_position: Optional[int] = None
+    normalize_scores: bool = False
+    ref_positions_only: bool = False
+    scoring_method: str = "mod"  # "mod" or "original"
+    similarity_matrix: str = "default"  # "default" (identity) or "blosum62"
+
+
+class GroupSimPipeline:
+    """Pipeline for running GroupSim analysis with direct group inputs"""
+    
+    def __init__(
+        self,
+        fasta_file: Path,
+        groups: dict,  # {group_name: [sequence_list]}
+        output_dir: Path,
+        config: AnalysisConfig,
+        ref_seq: Optional[str] = None,
+        skip_2d: bool = False
+    ):
+        self.fasta_file = fasta_file
+        self.groups = groups
+        self.output_dir = output_dir
+        self.config = config
+        self.ref_seq = ref_seq
+        self.skip_2d = skip_2d
+        
+        self.data_dir = output_dir / "data"
+        self.pages = {}
+        
+    def validate_inputs(self) -> None:
+        """Validate that input files exist"""
+        if not self.fasta_file.exists():
+            raise FileNotFoundError(f"FASTA file not found: {self.fasta_file}")
+        
+        if len(self.groups) < 2:
+            raise ValueError("At least 2 groups are required")
+        
+        for group_name, sequences in self.groups.items():
+            if not sequences:
+                raise ValueError(f"Group '{group_name}' sequence list is empty")
+    
+    def setup_output_directory(self) -> None:
+        """Create output directory structure"""
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Copy FASTA to data directory
+        fasta_copy = self.data_dir / "alignment.fasta"
+        shutil.copy2(self.fasta_file, fasta_copy)
+    
+    def run_1d_analysis(self) -> tuple:
+        """Run 1D single-position GroupSim analysis"""
+
+        
+        msa = MSA.from_fasta(str(self.fasta_file))
+        
+        results_df, group_names = score_1d(
+            msa,
+            self.groups,
+            method=self.config.scoring_method,
+            similarity_matrix=self.config.similarity_matrix,
+            group_gap_cutoff=self.config.group_gap_cutoff,
+            column_gap_cutoff=self.config.column_gap_cutoff,
+            cons_win_len=self.config.cons_win_len,
+            lamb=self.config.lamb,
+            normalize=self.config.normalize_scores,
+            ref_seq_name=self.ref_seq,
+            ref_positions_only=self.config.ref_positions_only,
+        )
+        
+
+        return results_df, group_names
+    
+    def run_2d_analysis(self, valid_positions=None):
+        """Run 2D position-pair GroupSim analysis
+        
+        Parameters
+        ----------
+        valid_positions : list, optional
+            List of 1-indexed MSA positions that passed 1D filtering.
+            If provided, only pairs from these positions will be tested.
+        """
+        
+        msa = MSA.from_fasta(str(self.fasta_file))
+        
+        results_df = score_2d(
+            msa,
+            self.groups,
+            group_gap_cutoff=self.config.group_gap_cutoff,
+            column_gap_cutoff=self.config.column_gap_cutoff,
+            cons_win_len=self.config.cons_win_len,
+            lamb=self.config.lamb,
+            normalize=self.config.normalize_scores,
+            ref_seq_name=self.ref_seq,
+            ref_positions_only=self.config.ref_positions_only,
+            valid_positions=valid_positions,
+        )
+        
+        return results_df
+    
+    def generate_1d_dashboard(self, results_df, group_names: List[str]) -> None:
+        """Generate 1D analysis dashboard"""
+        # Prepare CSV data with rounded numeric values
+        df_to_save = results_df.copy()
+        
+        # Reorder columns to put rank, jsd, score in logical order
+        desired_order = ['rank', 'msa_index', 'ref_index', 'jsd', 'score']
+        other_cols = [c for c in df_to_save.columns if c not in desired_order]
+        final_order = [c for c in desired_order if c in df_to_save.columns] + other_cols
+        df_to_save = df_to_save[final_order]
+        
+        for col in df_to_save.columns:
+            if df_to_save[col].dtype in ['float64', 'float32']:
+                df_to_save[col] = df_to_save[col].round(4)
+        
+        # Save CSV
+        csv_path = self.data_dir / "groupsim_1d_scores.csv"
+        df_to_save.to_csv(csv_path, index=False)
+        
+        # Read FASTA content
+        fasta_path = self.data_dir / "alignment.fasta"
+        fasta_content = fasta_path.read_text(encoding="utf-8")
+        
+        # Generate dashboard
+        dashboard_path = self.output_dir / "groupsim_1d_dashboard.html"
+        generate_groupsim_1d_dashboard(
+            results_df=results_df,
+            group_names=group_names,
+            fasta_content=fasta_content,
+            output_path=dashboard_path
+        )
+        
+        self.pages["1d_analysis"] = dashboard_path.name
+    
+    def generate_2d_dashboard(self, results_df) -> None:
+        """Generate 2D analysis dashboard
+        
+        Parameters
+        ----------
+        results_df : pd.DataFrame
+            2D analysis results from score_2d (already has msa_index, ref_index,
+            score, and {group}_counts columns).
+        """
+        df_to_save = results_df.copy()
+        
+        # Round numeric columns
+        for col in df_to_save.columns:
+            if df_to_save[col].dtype in ['float64', 'float32']:
+                df_to_save[col] = df_to_save[col].round(4)
+        
+        # Filter out _counts columns for the downloadable CSV
+        cols_to_save = [col for col in df_to_save.columns if not col.endswith('_counts')]
+        df_csv = df_to_save[cols_to_save]
+        
+        # Save CSV without _counts columns (for download)
+        csv_path = self.data_dir / "groupsim_2d_scores.csv"
+        df_csv.to_csv(csv_path, index=False)
+        
+        # Save a separate CSV with _counts columns (for dashboard visualization)
+        csv_with_counts_path = self.data_dir / "groupsim_2d_scores_with_counts.csv"
+        df_to_save.to_csv(csv_with_counts_path, index=False)
+        
+        # Read FASTA content
+        fasta_path = self.data_dir / "alignment.fasta"
+        fasta_content = fasta_path.read_text(encoding="utf-8")
+        
+        # Generate dashboard using the CSV with counts
+        dashboard_path = self.output_dir / "groupsim_2d_dashboard.html"
+        generate_groupsim_2d_dashboard(
+            csv_path=csv_with_counts_path,
+            fasta_content=fasta_content,
+            output_path=dashboard_path
+        )
+        
+        self.pages["2d_analysis"] = dashboard_path.name
+    
+    def generate_navigation_page(self) -> None:
+        """Generate navigation page linking all dashboards"""
+        nav_path = self.output_dir / "navigation.html"
+        generate_navigation(nav_path, self.pages)
+        
+    
+    def run(self) -> None:
+        """Execute the full pipeline"""
+        self.validate_inputs()
+        self.setup_output_directory()
+        
+        # Run 1D analysis
+        results_1d, group_names = self.run_1d_analysis()
+        self.generate_1d_dashboard(results_1d, group_names)
+        
+        # Run 2D analysis if not skipped
+        if not self.skip_2d:
+            results_2d = self.run_2d_analysis()
+            self.generate_2d_dashboard(results_2d)
+        
+        # Generate navigation
+        self.generate_navigation_page()
+
+
+def parse_sequence_list(seq_string: str) -> List[str]:
+    """Parse comma or newline-separated sequence list"""
+    # Handle both comma and newline separators
+    sequences = seq_string.replace('\n', ',').replace('\r', ',')
+    return [s.strip() for s in sequences.split(',') if s.strip()]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="GroupSim Analysis Pipeline - Direct Group Input",
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    
+    # Required arguments
+    parser.add_argument("fasta", type=Path, help="Input FASTA alignment file")
+    
+    # Secure config file option (recommended)
+    parser.add_argument(
+        "--config",
+        type=Path,
+        help="JSON config file with all parameters (secure method - prevents injection)"
+    )
+    
+    # Optional arguments (legacy support)
+    parser.add_argument(
+        "--ref-name",
+        help="Reference sequence name for position mapping"
+    )
+    parser.add_argument(
+        "--skip-2d",
+        action="store_true",
+        help="Skip 2D position-pair analysis"
+    )
+    
+    # GroupSim parameters
+    gs_group = parser.add_argument_group("GroupSim Parameters")
+    gs_group.add_argument(
+        "--group-gap-cutoff",
+        type=float,
+        default=0.5,
+        help="Maximum gap percentage per group (default: 0.5)"
+    )
+    gs_group.add_argument(
+        "--column-gap-cutoff",
+        type=float,
+        default=0.3,
+        help="Maximum gap percentage per column (default: 0.3)"
+    )
+    gs_group.add_argument(
+        "--cons-win-len",
+        type=int,
+        default=0,
+        help="Conservation window length (default: 0)"
+    )
+    gs_group.add_argument(
+        "--lamb",
+        type=float,
+        default=0.7,
+        help="Lambda parameter for window scoring (default: 0.7)"
+    )
+    gs_group.add_argument(
+        "--max-position",
+        type=int,
+        help="Maximum position to include in results"
+    )
+    gs_group.add_argument(
+        "--no-normalize",
+        action="store_true",
+        help="Output raw scores without normalization to 0-1 range"
+    )
+    gs_group.add_argument(
+        "--ref-positions-only",
+        action="store_true",
+        help="Only analyze positions that are not gaps in the reference sequence"
+    )
+    gs_group.add_argument(
+        "--similarity-matrix",
+        choices=["default", "blosum62"],
+        default="default",
+        help="Amino acid similarity matrix for scoring (default: identity; blosum62: BLOSUM62). Only applies to the 'mod' scoring method."
+    )
+    
+    # Output
+    parser.add_argument(
+        "--outdir",
+        type=Path,
+        default=Path("groupsim_output"),
+        help="Output directory for results"
+    )
+    
+    # Parse known arguments first
+    args, unknown = parser.parse_known_args()
+    
+    # Check if using secure config file method
+    if args.config:
+        import json
+
+        
+        with open(args.config, 'r') as f:
+            config_data = json.load(f)
+        
+        # Extract all parameters from JSON
+        groups_file = config_data.get('groups_file')
+        if groups_file:
+            groups = parse_groups_file(groups_file)
+        else:
+            groups = config_data.get('groups', {})
+        ref_name = config_data.get('ref_name')
+        skip_2d = config_data.get('skip_2d', False)
+        group_gap_cutoff = config_data.get('group_gap_cutoff', 0.5)
+        column_gap_cutoff = config_data.get('column_gap_cutoff', 0.3)
+        cons_win_len = config_data.get('cons_win_len', 3)
+        lamb = config_data.get('lamb', 0.7)
+        max_position = config_data.get('max_position')
+        normalize_scores = not config_data.get('no_normalize', False)
+        ref_positions_only = config_data.get('ref_positions_only', False)
+        scoring_method = config_data.get('scoring_method', 'mod')
+        similarity_matrix = config_data.get('similarity_matrix', 'default')
+        
+    else:
+        # Legacy mode: Parse dynamic group arguments from unknown args
+        print("Warning: Using legacy command-line mode. Consider using --config for better security.")
+        groups = {}
+        i = 0
+        while i < len(unknown):
+            arg = unknown[i]
+            if arg.startswith('--group') and '-name' in arg:
+                # Extract group number from --groupN-name
+                group_num = arg.replace('--group', '').replace('-name', '')
+                if i + 1 < len(unknown):
+                    group_name = unknown[i + 1]
+                    
+                    # Look for corresponding --groupN-sequences
+                    seq_arg = f'--group{group_num}-sequences'
+                    if seq_arg in unknown:
+                        seq_idx = unknown.index(seq_arg)
+                        if seq_idx + 1 < len(unknown):
+                            sequences_str = unknown[seq_idx + 1]
+                            sequences = parse_sequence_list(sequences_str)
+                            groups[group_name] = sequences
+                    i += 2
+                else:
+                    i += 1
+            else:
+                i += 1
+        
+        # Use command line arguments
+        ref_name = args.ref_name
+        skip_2d = args.skip_2d
+        group_gap_cutoff = args.group_gap_cutoff
+        column_gap_cutoff = args.column_gap_cutoff
+        cons_win_len = args.cons_win_len
+        lamb = args.lamb
+        max_position = args.max_position
+        normalize_scores = not args.no_normalize
+        ref_positions_only = args.ref_positions_only
+        scoring_method = getattr(args, 'scoring_method', 'mod')
+        similarity_matrix = getattr(args, 'similarity_matrix', 'default')
+    
+    if len(groups) < 2:
+        parser.error("At least two groups are required")
+    
+    # Create configuration
+    config = AnalysisConfig(
+        group_gap_cutoff=group_gap_cutoff,
+        column_gap_cutoff=column_gap_cutoff,
+        cons_win_len=cons_win_len,
+        lamb=lamb,
+        max_position=max_position,
+        normalize_scores=normalize_scores,
+        ref_positions_only=ref_positions_only,
+        scoring_method=scoring_method,
+        similarity_matrix=similarity_matrix,
+    )
+    
+    # Create and run pipeline
+    pipeline = GroupSimPipeline(
+        fasta_file=args.fasta,
+        groups=groups,
+        output_dir=args.outdir,
+        config=config,
+        ref_seq=ref_name,
+        skip_2d=skip_2d
+    )
+    
+    pipeline.run()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,15 @@
+name: coevolution
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - pip
+  - numpy<2
+  - pandas
+  - scipy<1.15
+  - biopython
+  - biotite
+  - zip
+  - pip:
+    - tensorflow-cpu==2.10.0

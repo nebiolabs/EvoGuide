@@ -1,0 +1,8 @@
+File Description:
+
+*.msa = sequence alignment files.
+*.sites = SDS sites.
+*.sub.info = subfamily information.
+*.go = GO descriptions of that family.
+
+Note: Sequence column count starts with 0.

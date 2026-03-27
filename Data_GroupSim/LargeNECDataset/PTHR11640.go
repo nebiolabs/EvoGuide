@@ -1,0 +1,11 @@
+cell adhesion#GO:0007155
+cell-cell adhesion#GO:0016337
+cell communication#GO:0007154
+cell junction#GO:0030054
+cellular process#GO:0009987
+developmental process#GO:0032502
+mesoderm development#GO:0007498
+muscle development#GO:0007517
+plasma membrane#GO:0005886
+signal transduction#GO:0007165
+system development#GO:0048731

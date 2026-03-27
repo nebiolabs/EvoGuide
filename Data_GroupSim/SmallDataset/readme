@@ -1,0 +1,7 @@
+File Description:
+
+*.ali = sequence alignment files.
+*.sites = SDS sites.
+
+Note: Sequence column count starts with 0.
+
