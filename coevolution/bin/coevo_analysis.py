@@ -409,7 +409,7 @@ def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
 def run_gremlin_analysis(
     fasta_path,
     gap_cutoff=0.5,
-    eff_cutoff=0.8,
+    eff_cutoff=0.9,
     lam_v=0.01,
     lam_w=0.01,
     opt_iter=100,
@@ -417,7 +417,7 @@ def run_gremlin_analysis(
     ignore_gap=True,
     min_sep=0,
     ref_name=None,
-    filter_on_ref=False
+    filter_on_ref=True
 ):
     """
     Run complete GREMLIN analysis pipeline.
@@ -429,7 +429,7 @@ def run_gremlin_analysis(
     gap_cutoff : float
         Fraction threshold for gap filtering (default 0.5)
     eff_cutoff : float
-        Sequence identity threshold for weighting (default 0.8)
+        Sequence identity threshold for weighting (default 0.98)
     lam_v : float
         L2 regularization for V (1-body terms)
     lam_w : float
@@ -445,7 +445,7 @@ def run_gremlin_analysis(
     ref_name : str, optional
         Header of reference sequence. If None, uses first sequence (index 0)
     filter_on_ref : bool, optional
-        If True, filter MSA to only columns where reference sequence has no gap (default False)
+        If True, filter MSA to only columns where reference sequence has no gap (default True)
     
     Returns
     -------
