@@ -1,0 +1,1725 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Common Pairs Analysis Dashboard</title>
+  <style>
+    /* ===== General Page Styling ===== */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+      margin: 0;
+      padding: 15px;
+      background: #f5f5f5;
+      color: #333;
+      font-size: 14px;
+    }
+
+    /* ===== Main Title ===== */
+    h1 {
+      color: #2c3e50;
+      text-align: center;
+      margin-bottom: 20px;
+      font-weight: 300;
+      font-size: 2em;
+    }
+
+    /* ===== Controls Section ===== */
+    .controls-section {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .pair-filter-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+    .pair-filter-controls select {
+      padding: 4px 8px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: 12px;
+    }
+
+    /* ===== Results Table ===== */
+    .results-container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      font-size: 13px;
+    }
+    .results-table th, .results-table td {
+      border: 1px solid #e0e0e0;
+      padding: 8px 12px;
+      text-align: left;
+    }
+    .results-table thead tr:nth-child(1) th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 12;
+    }
+    .results-table thead tr:nth-child(2) th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 12px;
+      position: sticky;
+      top: 40px;
+      z-index: 11;
+    }
+    .results-table th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 12px;
+    }
+    .results-table th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    .results-table th.sortable:hover {
+      background: #e9ecef;
+    }
+    .results-table th.sort-asc::after {
+      content: ' ▲';
+      font-size: 10px;
+    }
+    .results-table th.sort-desc::after {
+      content: ' ▼';
+      font-size: 10px;
+    }
+    .results-table tbody tr:hover {
+      background: #f0f8ff;
+    }
+    .frequency-cell {
+      font-weight: 600;
+      color: #2c3e50;
+    }
+    .pair-cell {
+      font-family: monospace;
+      font-weight: 500;
+    }
+    .no-data {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+      background: #fff;
+      border-radius: 6px;
+      margin: 0 auto;
+      max-width: 400px;
+    }
+    .results-table tbody tr {
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    .results-table tbody tr:hover {
+      background: #f0f8ff;
+    }
+    .results-table tbody tr.row-selected {
+      background: #e6f3ff;
+      box-shadow: 0 2px 8px rgba(70,130,180,0.3);
+    }
+    .results-table tbody tr:focus {
+      outline: 2px solid #4c9aff;
+      outline-offset: -2px;
+    }
+
+    /* ===== Analysis Panel ===== */
+    .main-content {
+      display: flex;
+      gap: 15px;
+      align-items: flex-start;
+    }
+    .analysis-panel {
+      display: flex;
+      gap: 15px;
+      align-items: flex-start;
+      position: sticky;
+      top: 20px;
+      align-self: flex-start;
+    }
+
+    /* ===== Matrix and Frequency Panels ===== */
+    #matrixContainer {
+      background: #fff;
+      border: 1px solid #ddd;
+      padding: 12px;
+      border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      max-width: 100%;
+      flex-shrink: 0;
+    }
+    #frequencyContainer {
+      background: #fff;
+      border: 1px solid #ddd;
+      padding: 12px;
+      border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      width: 200px;
+      flex-shrink: 0;
+    }
+    #matrixContainer h4, #frequencyContainer h4 {
+      margin: 0 0 10px 0;
+      color: #2c3e50;
+      font-weight: 600;
+      font-size: 1.1em;
+    }
+
+    /* ===== Matrix Controls ===== */
+    .matrix-controls {
+      margin-bottom: 12px;
+      padding: 8px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      font-size: 11px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .matrix-controls select {
+      margin-left: 6px;
+      padding: 4px 8px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .colorblind-toggle {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* ===== Pairwise Matrix Table ===== */
+    .matrix-table {
+      font-size: 9px;
+      border-collapse: collapse;
+      border-radius: 4px;
+      overflow: hidden;
+      width: 390px;
+      height: 390px;
+    }
+    .matrix-table th, .matrix-table td {
+      width: 18px;
+      height: 18px;
+      text-align: center;
+      vertical-align: middle;
+      border: 1px solid #ddd;
+      padding: 1px;
+      position: relative;
+      font-size: 8px;
+    }
+    .matrix-table th {
+      background: #495057;
+      color: #fff;
+      font-weight: bold;
+      font-size: 7px;
+    }
+    .matrix-table td {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .matrix-table td:hover {
+      transform: scale(1.2);
+      z-index: 10;
+      border-color: #007bff;
+      box-shadow: 0 2px 8px rgba(0,123,255,0.3);
+    }
+    .matrix-table td.selected {
+      border: 2px solid #007bff;
+      box-shadow: 0 0 10px rgba(0,123,255,0.5);
+    }
+    .matrix-table td.wildtype-pair {
+      border: 1.5px solid #006e78;
+    }
+    .matrix-table td.wildtype-pair:hover {
+      border: 2px solid #006e78;
+    }
+
+    /* ===== Frequency Bar Plots ===== */
+    .frequency-section {
+      margin-bottom: 15px;
+    }
+    .frequency-section h5 {
+      margin: 0 0 8px 0;
+      color: #495057;
+      font-size: 0.9em;
+    }
+    .freq-bar {
+      display: flex;
+      align-items: center;
+      margin-bottom: 1px;
+      font-size: 10px;
+    }
+    .freq-aa {
+      width: 15px;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+    .freq-bar-bg {
+      flex: 1;
+      height: 12px;
+      background: #f0f0f0;
+      border-radius: 6px;
+      margin: 0 5px;
+      position: relative;
+      overflow: hidden;
+    }
+    .freq-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #a6bddb, #a6bddb);
+      border-radius: 6px;
+      transition: width 0.3s ease;
+    }
+    .freq-bar-fill.wildtype {
+      background: linear-gradient(90deg, #1c9099, #1c9099) !important;
+    }
+    .freq-count {
+      font-size: 9px;
+      color: #666;
+      min-width: 50px;
+      text-align: left;
+    }
+
+    /* ===== Matrix Info Banner ===== */
+    #matrixInfo {
+      background: #e8f4fd;
+      padding: 8px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      border-left: 3px solid #007bff;
+      font-size: 11px;
+    }
+    #matrixInfo p {
+      margin: 0;
+      font-weight: 500;
+      color: #2c3e50;
+    }
+
+    /* ===== Detail Row Styles ===== */
+    .detail-row {
+      background: #f8f9fa;
+      border-top: 2px solid #007bff;
+    }
+    .detail-row td {
+      padding: 15px !important;
+    }
+    .detail-tables-container {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+    }
+    .detail-table-wrapper {
+      flex: 1;
+      max-width: 400px;
+    }
+    .detail-table-wrapper h5 {
+      margin: 0 0 10px 0;
+      color: #495057;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: #fff;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .detail-table th, .detail-table td {
+      border: 1px solid #dee2e6;
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .detail-table th {
+      background: #e9ecef;
+      font-weight: 600;
+      color: #495057;
+      font-size: 11px;
+    }
+    .detail-table tbody tr:hover {
+      background: #f8f9fa;
+    }
+
+    /* ===== Cell Info Popup ===== */
+    .cell-info-popup {
+      position: fixed;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      z-index: 1000;
+      font-size: 11px;
+      max-width: 220px;
+      display: none;
+    }
+    .cell-info-popup h5 {
+      margin: 0 0 6px 0;
+      color: #2c3e50;
+      font-size: 12px;
+    }
+    .cell-info-popup .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+      padding: 2px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .cell-info-popup .info-row:last-child {
+      border-bottom: none;
+    }
+    .cell-info-popup .label {
+      font-weight: 600;
+      color: #495057;
+    }
+    .cell-info-popup .value {
+      color: #333;
+    }
+
+    /* ===== Filter Inputs ===== */
+    input[type="search"] {
+      font-family: inherit;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      padding: 3px 6px;
+      font-size: 11px;
+    }
+    input[type="search"]:focus {
+      outline: none;
+      border-color: #007bff;
+      box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+    }
+
+    /* ===== Help Icons ===== */
+    .help-container {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .help-icon {
+      margin-left: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #007bff;
+      color: #fff;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 8px;
+      transition: all 0.2s ease;
+    }
+    .help-icon:hover {
+      background: #0056b3;
+      transform: scale(1.1);
+    }
+    .help-tooltip {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: normal;
+      width: 280px;
+      z-index: 999;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+    .help-container:hover .help-tooltip {
+      opacity: 1;
+      visibility: visible;
+    }
+    .title-help-container {
+      display: inline-flex;
+      align-items: center;
+      position: relative;
+      margin-left: 6px;
+    }
+    .title-help-icon {
+      margin-left: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #007bff;
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 15px;
+      transition: all 0.2s ease;
+    }
+    .title-help-tooltip {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      padding: 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: normal;
+      width: 320px;
+      z-index: 999;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+    .title-help-container:hover .title-help-tooltip {
+      opacity: 1;
+      visibility: visible;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Title -->
+  <h1>🧬 Pairs Analysis Dashboard 🧬
+    <span class="title-help-container">
+      <span class="title-help-icon">?</span>
+      <div class="title-help-tooltip">
+        <strong>Pairs Analysis Dashboard</strong><br><br>
+        This tool analyzes amino acid pair patterns from MSA:<br><br>
+        • <strong>Rows:</strong> Each row represents a pair of positions.<br>
+        • <strong>Sorted by non-reference count:</strong> Shows the most frequent non-reference amino acid pairs first.<br>
+        • <strong>Filters:</strong> Search by position numbers in ref_i and ref_j columns.<br>
+        • <strong>Sort:</strong> Click column headers to sort by different values.<br>
+        • <strong>Further details:</strong> Click rows for matrix and frequency analysis.
+      </div>
+    </span>
+  </h1>
+
+
+  <!-- Controls Section -->
+  <div class="controls-section" id="controlsSection" style="display: none;">
+    <div class="pair-filter-controls">
+      <label for="pairFilter">Filter common pairs:</label>
+      <select id="pairFilter">
+        <option value="none">Show all non-reference pairs</option>
+        <option value="excludeRef">Exclude ref AAs from their positions</option>
+        <option value="excludeBoth">Exclude ref AAs from both positions</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Main Content: Table and Analysis Panels -->
+  <div class="main-content">
+    <!-- Results Container -->
+    <div class="results-container">
+      <div id="resultsDisplay">
+        <div class="no-data">
+          Data preloaded from the GREMLIN pipeline. Select a row to explore pair details
+        </div>
+      </div>
+    </div>
+
+    <!-- Analysis Panel: Matrix and Frequencies -->
+    <div class="analysis-panel">
+      <!-- Pairwise Matrix Panel -->
+      <div id="matrixContainer" style="display: none;">
+        <div class="section-header">
+          <h4>🔬 Pairwise Frequency Matrix</h4>
+          <span class="help-container">
+            <span class="help-icon">?</span>
+            <div class="help-tooltip">
+              <strong>Pairwise Frequency Matrix:</strong><br><br>
+              • <strong>Cells:</strong> Show frequency of amino acid pairs at selected positions<br>
+              • <strong>Dark Border:</strong> Indicates reference pair<br>
+              • <strong>Green/Blue:</strong> Represents frequency or positive coevolution<br>
+              • <strong>Red/Yellow:</strong> Represents negative coevolution<br>
+              • <strong>More details:</strong> Click cells for statistics<br><br>
+              Toggle "color by" modes for different insights.
+            </div>
+          </span>
+        </div>
+        <div class="matrix-controls">
+          <div>
+            <label for="coloringMethod">Color by:</label>
+            <select id="coloringMethod">
+              <option value="count">Count</option>
+              <option value="deviation" selected>Coevolution</option>
+            </select>
+          </div>
+          <!-- Colorblind mode checkbox -->
+          <div class="colorblind-toggle">
+            <label for="colorblindToggle" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" id="colorblindToggle" onchange="toggleColorblindMode()" />
+              <span>Colorblind mode</span>
+            </label>
+          </div>
+        </div>
+        <div id="matrixInfo"></div>
+        <div id="matrixDisplay"></div>
+      </div>
+      
+      <!-- Amino Acid Frequency Panel -->
+      <div id="frequencyContainer" style="display: none;">
+        <div class="section-header">
+          <h4>📊 Amino Acid Frequencies</h4>
+          <span class="help-container">
+            <span class="help-icon">?</span>
+            <div class="help-tooltip">
+              <strong>Amino Acid Frequencies:</strong><br><br>
+              • <strong>Bars:</strong> Show how often each amino acid appears at each position<br>
+              • <strong>Darker Bars:</strong> Highlight reference amino acids<br><br>
+            </div>
+          </span>
+        </div>
+        <div class="frequency-section">
+          <h5>Position i Frequencies</h5>
+          <div id="iFrequencies"></div>
+        </div>
+        <div class="frequency-section">
+          <h5>Position j Frequencies</h5>
+          <div id="jFrequencies"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Popup for matrix cell info -->
+  <div id="cellInfoPopup" class="cell-info-popup"></div>
+  
+  <script>
+    // ============================================================================
+    // CONSTANTS - Centralized configuration for easy maintenance
+    // ============================================================================
+    const AMINO_ACIDS = ['A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', '-'];
+    const EXPECTED_CSV_FILES = 3;
+    const FILTER_DEBOUNCE_MS = 150;
+    const Z_SCORE_THRESHOLD = 3;
+    
+    // Color configurations for normal and colorblind modes
+    const COLORS = {
+      normal: {
+        positive: 'rgba(144, 238, 144, {intensity})',
+        negative: 'rgba(255, 182, 193, {intensity})'
+      },
+      colorblind: {
+        positive: 'rgba(12, 123, 220, {intensity})',
+        negative: 'rgba(255, 194, 10, {intensity})'
+      }
+    };
+
+    // ============================================================================
+    // STATE MANAGEMENT - Track application state in one place
+    // ============================================================================
+    const appState = {
+      csvLoaded: false,
+      fastaLoaded: false,
+      colorblindMode: false,
+      csvData: {
+        none: [],
+        excludeRef: [],
+        excludeBoth: []
+      },
+      fastaData: null,
+      columnIndices: {} // Store CSV column indices for reuse
+    };
+
+    // ============================================================================
+    // INITIALIZATION - Set up event listeners and tooltips
+    // ============================================================================
+    document.addEventListener('DOMContentLoaded', initializeApp);
+
+    function initializeApp() {
+      setupTooltips();
+      setupControlHandlers();
+    }
+
+    /**
+     * Setup tooltip positioning on hover
+     */
+    function setupTooltips() {
+      // Standard help icon tooltips
+      document.querySelectorAll('.help-icon').forEach(icon => {
+        icon.addEventListener('mouseenter', function() {
+          positionTooltip(this.querySelector('.help-tooltip'), 280);
+        });
+      });
+
+      // Title help icon tooltip (larger)
+      const titleHelpIcon = document.querySelector('.title-help-icon');
+      if (titleHelpIcon) {
+        titleHelpIcon.addEventListener('mouseenter', function() {
+          positionTooltip(this.querySelector('.title-help-tooltip'), 320);
+        });
+      }
+    }
+
+    /**
+     * Position tooltip relative to icon
+     */
+    function positionTooltip(tooltip, width) {
+      if (!tooltip) return;
+      
+      const rect = tooltip.parentElement.getBoundingClientRect();
+      const left = Math.max(10, rect.left + (rect.width / 2) - (width / 2));
+      
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = (rect.bottom + 10) + 'px';
+    }
+
+    // ============================================================================
+    // CONTROL HANDLERS - Manage user interactions
+    // ============================================================================
+    function setupControlHandlers() {
+      document.getElementById('pairFilter').addEventListener('change', (e) => {
+        displayFilteredResults(e.target.value);
+      });
+
+      document.getElementById('coloringMethod').addEventListener('change', () => {
+        refreshSelectedRowMatrix();
+      });
+    }
+
+    /**
+     * Refresh matrix for selected row
+     */
+    function refreshSelectedRowMatrix() {
+      const selectedRow = document.querySelector('.results-table tbody tr.row-selected');
+      if (selectedRow) {
+        displayRowSelectionMatrix(selectedRow);
+      }
+    }
+
+    // ============================================================================
+    // DATA PARSING - Convert raw file data to structured formats
+    // ============================================================================
+    
+    /**
+     * Parse CSV text into 2D array
+     */
+    function parseCSV(csvText) {
+      return csvText.trim().split(/\r?\n/).map(line => line.split(','));
+    }
+
+    /**
+     * Parse FASTA format into headers and sequences
+     * Handles edge cases and sanitizes sequences
+     */
+    function parseFASTA(text) {
+      const headers = [];
+      const sequences = [];
+      let currentSeq = [];
+      let currentHeader = null;
+
+      text.split(/\r?\n/).forEach(rawLine => {
+        const line = rawLine.trim();
+        if (!line) return;
+
+        if (line.startsWith('>')) {
+          // Save previous sequence if exists
+          if (currentHeader !== null) {
+            sequences.push(currentSeq.join('').toUpperCase().replace(/\s+/g, ''));
+            currentSeq = [];
+          }
+          currentHeader = line.slice(1).trim();
+          headers.push(currentHeader);
+        } else {
+          currentSeq.push(line.replace(/\s+/g, ''));
+        }
+      });
+
+      // Save final sequence
+      if (currentSeq.length > 0) {
+        sequences.push(currentSeq.join('').toUpperCase().replace(/\s+/g, ''));
+        if (headers.length === 0) headers.push('unnamed');
+      }
+
+      // Sanitize: replace invalid chars with gaps
+      const sanitizedSequences = sequences.map(seq => 
+        seq.split('').map(char => AMINO_ACIDS.includes(char) ? char : '-').join('')
+      );
+
+      return { headers, sequences: sanitizedSequences };
+    }
+
+    // ============================================================================
+    // TABLE DISPLAY - Render and manage results table
+    // ============================================================================
+    
+    /**
+     * Display filtered results based on selected filter
+     * Main table rendering logic
+     */
+    function displayFilteredResults(filterType) {
+      const results = appState.csvData[filterType];
+      if (!results || results.length < 2) {
+        showNoDataMessage('No data found for this filter');
+        return;
+      }
+
+      const [headers, ...dataRows] = results;
+      
+      // Build column index map for easy access
+      appState.columnIndices = buildColumnIndexMap(headers);
+      
+      // Determine columns to display
+      const displayColumns = getDisplayColumns(headers);
+      
+      // Sort by most common non-reference pairs (descending)
+      const sortedRows = sortRowsByColumn(dataRows, 'nonref_pair_count', 'desc');
+
+      // Render table
+      renderTable(headers, sortedRows, displayColumns);
+    }
+
+    /**
+     * Build map of column names to indices
+     * Makes column access more readable: indices['msa_i'] vs magic numbers
+     */
+    function buildColumnIndexMap(headers) {
+      const map = {};
+      headers.forEach((header, idx) => {
+        map[header] = idx;
+      });
+      return map;
+    }
+
+    /**
+     * Get columns to display in table
+     */
+    function getDisplayColumns(headers) {
+      const baseColumns = ['msa_i', 'msa_j', 'ref_i', 'ref_j'];
+      const pairColumns = headers.filter(h => h.includes('_pair_aa') || h.includes('_pair_count'));
+      return [...baseColumns, ...pairColumns];
+    }
+
+    /**
+     * Sort rows by column value
+     */
+    function sortRowsByColumn(rows, columnName, order = 'desc') {
+      const columnIndex = appState.columnIndices[columnName];
+      if (columnIndex === undefined) return rows;
+
+      return rows.sort((a, b) => {
+        const valA = parseFloat(a[columnIndex]) || 0;
+        const valB = parseFloat(b[columnIndex]) || 0;
+        return order === 'desc' ? valB - valA : valA - valB;
+      });
+    }
+
+    /**
+     * Render complete table with headers, filters, and data
+     */
+    function renderTable(headers, dataRows, displayColumns) {
+      const columnIndices = displayColumns.map(col => appState.columnIndices[col]);
+      
+      let html = `
+        <table class="results-table">
+          ${renderTableHead(displayColumns)}
+          ${renderTableBody(dataRows, columnIndices)}
+        </table>
+      `;
+
+      document.getElementById('resultsDisplay').innerHTML = html;
+      setupTableInteractions(headers, dataRows, displayColumns, columnIndices);
+    }
+
+    /**
+     * Render table header with sortable columns and filters
+     */
+    function renderTableHead(displayColumns) {
+      const headerRow = displayColumns.map(col => {
+        const sortableColumns = ['msa_i', 'msa_j', 'ref_i', 'ref_j'];
+        const isSortable = sortableColumns.includes(col) || col.includes('_count');
+        const sortClass = isSortable ? 'sortable' : '';
+        return `<th class="${sortClass}" data-column="${col}">${col}</th>`;
+      }).join('');
+
+      const filterRow = displayColumns.map(col => {
+        if (col === 'ref_i' || col === 'ref_j') {
+          return `<th><input type="search" placeholder="Filter…" data-col="${col}" style="width: 100%; box-sizing: border-box;"></th>`;
+        }
+        return '<th></th>';
+      }).join('');
+
+      return `
+        <thead>
+          <tr>${headerRow}</tr>
+          <tr>${filterRow}</tr>
+        </thead>
+      `;
+    }
+
+    /**
+     * Render table body with data rows
+     */
+    function renderTableBody(dataRows, columnIndices) {
+      const indices = appState.columnIndices;
+      
+      const rows = dataRows.map((row, index) => {
+        const rowData = {
+          msaI: row[indices['msa_i']] || '',
+          msaJ: row[indices['msa_j']] || '',
+          refI: row[indices['ref_i']] || '',
+          refJ: row[indices['ref_j']] || '',
+          refPair: row[indices['ref_pair_aa']] || '',
+          allData: JSON.stringify(row).replace(/"/g, '&quot;')
+        };
+        
+        const cells = columnIndices.map(idx => `<td>${row[idx] || ''}</td>`).join('');
+        
+        return `
+          <tr class="data-row" 
+              data-row-index="${index}" 
+              data-i="${rowData.refI}" 
+              data-j="${rowData.refJ}" 
+              data-ref-pair="${rowData.refPair}" 
+              data-all-data='${rowData.allData}' 
+              data-msa-i="${rowData.msaI}" 
+              data-msa-j="${rowData.msaJ}">
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      return `<tbody>${rows}</tbody>`;
+    }
+
+    /**
+     * Setup all table interactions: sorting, filtering, row selection
+     */
+    function setupTableInteractions(headers, dataRows, displayColumns, columnIndices) {
+      setupRowSelection();
+      setupTableSorting(headers, dataRows, displayColumns, columnIndices);
+      setupInlineFilters();
+    }
+
+    // ============================================================================
+    // TABLE INTERACTIONS - Sorting, filtering, and row selection
+    // ============================================================================
+    
+    /**
+     * Setup row click handlers for selection and detail display
+     */
+    function setupRowSelection() {
+      const rows = document.querySelectorAll('.results-table tbody tr.data-row');
+      rows.forEach(row => {
+        row.addEventListener('click', function() {
+          clearAllSelections();
+          this.classList.add('row-selected');
+          insertDetailRow(this);
+          displayRowSelectionMatrix(this);
+        });
+      });
+    }
+
+    /**
+     * Clear all row selections and detail rows
+     */
+    function clearAllSelections() {
+      document.querySelectorAll('.detail-row').forEach(row => row.remove());
+      document.querySelectorAll('.results-table tbody tr').forEach(row => {
+        row.classList.remove('row-selected');
+      });
+    }
+
+    /**
+     * Hide analysis panels
+     */
+    function hideAnalysisPanels() {
+      document.getElementById('matrixContainer').style.display = 'none';
+      document.getElementById('frequencyContainer').style.display = 'none';
+    }
+
+    /**
+     * Setup column sorting
+     */
+    function setupTableSorting(headers, dataRows, displayColumns, columnIndices) {
+      let currentSort = { column: 'nonref_pair_count', order: 'desc' };
+
+      // Set initial sort indicator
+      const initialHeader = document.querySelector(`.results-table thead th[data-column="${currentSort.column}"]`);
+      if (initialHeader) initialHeader.classList.add('sort-desc');
+
+      // Attach click handlers to sortable headers
+      document.querySelectorAll('.results-table thead th.sortable').forEach(th => {
+        th.addEventListener('click', function() {
+          const column = this.getAttribute('data-column');
+          
+          // Toggle order if same column, otherwise default to desc
+          currentSort = {
+            column,
+            order: (currentSort.column === column && currentSort.order === 'desc') ? 'asc' : 'desc'
+          };
+
+          // Update UI indicators
+          document.querySelectorAll('.results-table thead th.sortable').forEach(el => {
+            el.classList.remove('sort-asc', 'sort-desc');
+          });
+          this.classList.add(currentSort.order === 'desc' ? 'sort-desc' : 'sort-asc');
+
+          // Re-sort and re-render
+          const sortedRows = sortRowsByColumn(dataRows, column, currentSort.order);
+          document.querySelector('.results-table tbody').innerHTML = renderTableBody(sortedRows, columnIndices);
+          
+          setupRowSelection();
+          setupInlineFilters();
+        });
+      });
+    }
+
+    /**
+     * Setup inline filter inputs
+     */
+    function setupInlineFilters() {
+      document.querySelectorAll('.results-table thead input[type="search"]').forEach(input => {
+        input.addEventListener('input', debounce(applyInlineFilters, FILTER_DEBOUNCE_MS));
+      });
+    }
+
+    /**
+     * Apply filters to table rows
+     */
+    function applyInlineFilters() {
+      const refIFilter = getFilterValue('ref_i');
+      const refJFilter = getFilterValue('ref_j');
+      
+      document.querySelectorAll('.results-table tbody tr.data-row').forEach(row => {
+        const show = shouldShowRow(row, refIFilter, refJFilter);
+        toggleRowVisibility(row, show);
+      });
+    }
+
+    /**
+     * Get filter input value
+     */
+    function getFilterValue(column) {
+      const input = document.querySelector(`input[data-col="${column}"]`);
+      return input ? input.value.toLowerCase() : '';
+    }
+
+    /**
+     * Determine if row should be shown based on filters
+     */
+    function shouldShowRow(row, refIFilter, refJFilter) {
+      const iVal = (row.getAttribute('data-i') || '').toLowerCase();
+      const jVal = (row.getAttribute('data-j') || '').toLowerCase();
+
+      if (!refIFilter && !refJFilter) return true;
+      
+      if (refIFilter && refJFilter) {
+        // Both filters: exact match in either direction
+        return (iVal === refIFilter && jVal === refJFilter) || 
+               (iVal === refJFilter && jVal === refIFilter);
+      }
+      
+      // Single filter: match in either position
+      const filter = refIFilter || refJFilter;
+      return iVal === filter || jVal === filter;
+    }
+
+    /**
+     * Toggle row and its detail row visibility
+     */
+    function toggleRowVisibility(row, show) {
+      row.style.display = show ? '' : 'none';
+      
+      const detailRow = row.nextElementSibling;
+      if (detailRow && detailRow.classList.contains('detail-row')) {
+        detailRow.style.display = show ? '' : 'none';
+      }
+    }
+
+    /**
+     * Debounce function execution
+     */
+    function debounce(fn, delay) {
+      let timer;
+      return function(...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), delay);
+      };
+    }
+
+    // ============================================================================
+    // DETAIL TABLE - Expandable row details
+    // ============================================================================
+    
+    /**
+     * Insert detail table below selected row
+     * Shows reference vs non-reference amino acid details
+     */
+    function insertDetailRow(selectedRow) {
+      const rowData = JSON.parse(selectedRow.getAttribute('data-all-data').replace(/&quot;/g, '"'));
+      
+      const detailRow = document.createElement('tr');
+      detailRow.classList.add('detail-row');
+      
+      const detailCell = document.createElement('td');
+      detailCell.colSpan = document.querySelectorAll('.results-table thead th').length;
+      
+      detailCell.innerHTML = `
+        <div class="detail-tables-container">
+          ${buildDetailTable('Reference (Wildtype) Details', 'ref_', rowData)}
+          ${buildDetailTable('Most Common Non-Reference Details', 'nonref_', rowData)}
+        </div>
+      `;
+      
+      detailRow.appendChild(detailCell);
+      selectedRow.parentNode.insertBefore(detailRow, selectedRow.nextSibling);
+    }
+
+    /**
+     * Build detail table for a specific data prefix
+     */
+    function buildDetailTable(title, prefix, rowData) {
+      const rows = buildDetailTableRows(prefix, rowData);
+      
+      return `
+        <div class="detail-table-wrapper">
+          <h5>${title}</h5>
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>AA</th>
+                <th>Count</th>
+                <th>Frequency</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function buildDetailTableRows(prefix, rowData) {
+      const indices = appState.columnIndices;
+      const relevantColumns = Object.keys(indices).filter(key => key.startsWith(prefix));
+      
+      // Group columns by type (pair, i, j)
+      const groups = groupColumnsByType(relevantColumns, rowData, indices);
+      
+      // Generate rows
+      return ['pair', 'i', 'j'].map(type => {
+        if (!groups[type]) return '';
+        
+        const typeLabel = { pair: 'Pair', i: 'Pos i', j: 'Pos j' }[type];
+        const aa = groups[type].aa || 'N/A';
+        const count = groups[type].count || 'N/A';
+        const freq = groups[type].freq ? `${groups[type].freq}%` : 'N/A';
+        
+        return `<tr><td>${typeLabel}</td><td>${aa}</td><td>${count}</td><td>${freq}</td></tr>`;
+      }).join('');
+    }
+
+    /**
+     * Group columns by type and extract values
+     */
+    function groupColumnsByType(columns, rowData, indices) {
+      const groups = {};
+      
+      columns.forEach(col => {
+        const type = col.includes('_pair_') ? 'pair' : 
+                     col.includes('_i_') ? 'i' : 
+                     col.includes('_j_') ? 'j' : null;
+        
+        if (!type) return;
+        if (!groups[type]) groups[type] = {};
+        
+        if (col.includes('_aa')) groups[type].aa = rowData[indices[col]];
+        if (col.includes('_count')) groups[type].count = rowData[indices[col]];
+        if (col.includes('_freq')) groups[type].freq = rowData[indices[col]];
+      });
+      
+      return groups;
+    }
+
+    // ============================================================================
+    // MATRIX DISPLAY - Pairwise frequency matrix
+    // ============================================================================
+    
+    /**
+     * Display matrix for selected row
+     * Extracts row data and delegates to matrix renderer
+     */
+    function displayRowSelectionMatrix(selectedRow) {
+      const msaI = selectedRow.getAttribute('data-msa-i');
+      const msaJ = selectedRow.getAttribute('data-msa-j');
+      const refPosI = selectedRow.getAttribute('data-i');
+      const refPosJ = selectedRow.getAttribute('data-j');
+      const refPair = selectedRow.getAttribute('data-ref-pair').split('/');
+      
+      displayPairwiseMatrix(msaI, msaJ, refPair[0], refPair[1], refPosI, refPosJ);
+      displayFrequencies(msaI, msaJ, refPair[0], refPair[1], refPosI, refPosJ);
+    }
+
+    function normalizeRefPosition(value) {
+      if (value === null || value === undefined) return null;
+      const trimmed = String(value).trim();
+      if (!trimmed || trimmed === '-' || trimmed.toLowerCase() === 'null' || trimmed.toLowerCase() === 'nan') {
+        return null;
+      }
+      return trimmed;
+    }
+
+    function buildPositionLabels(refPos, msaPos) {
+      const normalizedRef = normalizeRefPosition(refPos);
+      const normalizedMsa = normalizeRefPosition(msaPos) || String(msaPos ?? '').trim() || '?';
+
+      if (normalizedRef) {
+        return {
+          axis: `Reference Position ${normalizedRef}`,
+          frequency: `Reference Position ${normalizedRef} frequencies`,
+          detail: `Reference Position ${normalizedRef} (MSA ${normalizedMsa})`,
+          ref: normalizedRef,
+          msa: normalizedMsa
+        };
+      }
+
+      return {
+        axis: `MSA Position ${normalizedMsa}`,
+        frequency: `MSA Position ${normalizedMsa} frequencies`,
+        detail: `MSA Position ${normalizedMsa}`,
+        ref: null,
+        msa: normalizedMsa
+      };
+    }
+
+    /**
+     * Display pairwise amino acid frequency matrix
+     */
+    function displayPairwiseMatrix(msaI, msaJ, refI, refJ, refPosI, refPosJ) {
+      const sequences = appState.fastaData.sequences;
+      const posI = parseInt(msaI) - 1;
+      const posJ = parseInt(msaJ) - 1;
+
+      // Count amino acid pairs
+      const { matrix, iCounts, jCounts, validPairs } = countAminoAcidPairs(sequences, posI, posJ);
+      
+      if (validPairs === 0) {
+        showNoMatrixData();
+        return;
+      }
+
+      // Calculate color values based on selected method
+      const coloringMethod = document.getElementById('coloringMethod').value;
+      const { colorValues, maxValue } = calculateColorValues(matrix, iCounts, jCounts, validPairs, coloringMethod);
+
+      // Render matrix
+      renderMatrix(msaI, msaJ, matrix, colorValues, maxValue, validPairs, refI, refJ, iCounts, jCounts, coloringMethod, refPosI, refPosJ);
+    }
+
+    /**
+     * Count amino acid pairs at two positions
+     * Returns matrix and marginal counts
+     */
+    function countAminoAcidPairs(sequences, posI, posJ) {
+      const matrix = {};
+      const iCounts = {};
+      const jCounts = {};
+      let validPairs = 0;
+
+      // Initialize counts
+      AMINO_ACIDS.forEach(aa => {
+        matrix[aa] = {};
+        iCounts[aa] = 0;
+        jCounts[aa] = 0;
+        AMINO_ACIDS.forEach(aa2 => {
+          matrix[aa][aa2] = 0;
+        });
+      });
+
+      // Count pairs
+      sequences.forEach(seq => {
+        const aaI = getAminoAcidAt(seq, posI);
+        const aaJ = getAminoAcidAt(seq, posJ);
+
+        if (AMINO_ACIDS.includes(aaI) && AMINO_ACIDS.includes(aaJ)) {
+          matrix[aaI][aaJ]++;
+          iCounts[aaI]++;
+          jCounts[aaJ]++;
+          validPairs++;
+        }
+      });
+
+      return { matrix, iCounts, jCounts, validPairs };
+    }
+
+    /**
+     * Get amino acid at position in sequence
+     */
+    function getAminoAcidAt(sequence, position) {
+      return (position >= 0 && position < sequence.length) ? 
+             sequence[position].toUpperCase() : '-';
+    }
+
+    /**
+     * Calculate color values for matrix cells
+     * Supports count-based and z-score-based coloring
+     */
+    function calculateColorValues(matrix, iCounts, jCounts, validPairs, method) {
+      const colorValues = {};
+      let maxValue = 0;
+
+      AMINO_ACIDS.forEach(aa1 => {
+        colorValues[aa1] = {};
+        AMINO_ACIDS.forEach(aa2 => {
+          if (method === 'count') {
+            colorValues[aa1][aa2] = matrix[aa1][aa2];
+            maxValue = Math.max(maxValue, matrix[aa1][aa2]);
+          } else if (method === 'deviation') {
+            const zScore = calculateZScore(matrix[aa1][aa2], iCounts[aa1], jCounts[aa2], validPairs);
+            const deviation = Math.abs(zScore) >= Z_SCORE_THRESHOLD ? zScore : 0;
+            colorValues[aa1][aa2] = deviation;
+            maxValue = Math.max(maxValue, Math.abs(deviation));
+          }
+        });
+      });
+
+      return { colorValues, maxValue };
+    }
+
+    /**
+     * Calculate Z-score for observed vs expected count
+     * Statistical measure of deviation from independence assumption.
+     * 
+     * Formula: z = (observed - expected) / std_dev
+     * where expected = P(aa1) * P(aa2) * total (if positions were independent)
+     * and variance uses binomial distribution formula.
+     * 
+     * z > 0: pair appears more often than expected (positive coevolution)
+     * z < 0: pair appears less often than expected (negative coevolution)
+     */
+    function calculateZScore(observed, countI, countJ, total) {
+      const expected = (countI * countJ) / total;
+      const variance = expected * (1 - countI/total) * (1 - countJ/total);
+      const stdDev = Math.sqrt(variance);
+      return stdDev > 0 ? (observed - expected) / stdDev : 0;
+    }
+
+    /**
+     * Render complete matrix with labels and cells
+     * Separates structure from styling
+     */
+    function renderMatrix(msaI, msaJ, matrix, colorValues, maxValue, validPairs, refI, refJ, iCounts, jCounts, coloringMethod, refPosI, refPosJ) {
+      const positionLabelsI = buildPositionLabels(refPosI, msaI);
+      const positionLabelsJ = buildPositionLabels(refPosJ, msaJ);
+
+      const matrixHTML = `
+        <div style="display: flex; align-items: center;">
+          ${renderYAxisLabel(positionLabelsI.axis)}
+          <div style="display: flex; flex-direction: column; align-items: center;">
+            ${renderXAxisLabel(positionLabelsJ.axis)}
+            ${renderMatrixTable(matrix, colorValues, maxValue, refI, refJ, validPairs, iCounts, jCounts, coloringMethod, refPosI, refPosJ)}
+          </div>
+        </div>
+      `;
+
+      updateMatrixInfo(msaI, msaJ, validPairs, coloringMethod, positionLabelsI, positionLabelsJ);
+      document.getElementById('matrixDisplay').innerHTML = matrixHTML;
+      document.getElementById('matrixContainer').style.display = 'block';
+    }
+
+    /**
+     * Render Y-axis label
+     * Vertical text for position label
+     */
+    function renderYAxisLabel(labelText) {
+      return `
+        <div style="display: flex; align-items: center; justify-content: center; height: ${AMINO_ACIDS.length * 19 + 25}px; min-width: 32px;">
+          <div style="writing-mode: vertical-rl; transform: rotate(180deg); font-weight: bold; color: #495057; font-size: 11px;">
+            ${labelText}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Render X-axis label
+     * Horizontal text for position label
+     */
+    function renderXAxisLabel(labelText) {
+      return `
+        <div style="text-align: center; font-weight: bold; color: #495057; margin-bottom: 2px; font-size: 11px;">
+          ${labelText}
+        </div>
+      `;
+    }
+
+    /**
+     * Render matrix table with cells
+     * Generates complete table structure
+     */
+    function renderMatrixTable(matrix, colorValues, maxValue, refI, refJ, validPairs, iCounts, jCounts, coloringMethod, refPosI, refPosJ) {
+      const headerRow = AMINO_ACIDS.map(aa => `<th>${aa}</th>`).join('');
+      
+      const bodyRows = AMINO_ACIDS.map(aa1 => {
+        const cells = AMINO_ACIDS.map(aa2 => {
+          const count = matrix[aa1][aa2];
+          const colorValue = colorValues[aa1][aa2];
+          const isWildType = (aa1 === refI && aa2 === refJ);
+          const bgColor = getCellBackgroundColor(colorValue, maxValue, count, coloringMethod);
+          
+          return `
+            <td style="background-color: ${bgColor}" 
+                class="${isWildType ? 'wildtype-pair' : ''}"
+                data-aa1="${aa1}" data-aa2="${aa2}" 
+                data-count="${count}" data-valid-pairs="${validPairs}"
+                data-i-count="${iCounts[aa1]}" data-j-count="${jCounts[aa2]}"
+                onclick="showCellInfo(event, this)">
+              ${count || ''}
+            </td>
+          `;
+        }).join('');
+        
+        return `<tr><th>${aa1}</th>${cells}</tr>`;
+      }).join('');
+
+      return `
+        <table class="matrix-table">
+          <thead>
+            <tr><th></th>${headerRow}</tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      `;
+    }
+
+    /**
+     * Get background color for matrix cell
+     * Applies color scheme based on value and mode
+     */
+    function getCellBackgroundColor(colorValue, maxValue, count, method) {
+      if (method === 'count') {
+        if (count === 0) return '#f9f9f9';
+        const intensity = Math.min(1, colorValue / maxValue);
+        return applyColorScheme('positive', 0.3 + intensity * 0.7);
+      }
+      
+      if (method === 'deviation') {
+        if (Math.abs(colorValue) < 1) return '#f9f9f9';
+        const intensity = Math.min(1, Math.abs(colorValue) / maxValue);
+        const colorType = colorValue > 0 ? 'positive' : 'negative';
+        return applyColorScheme(colorType, 0.3 + intensity * 0.7);
+      }
+      
+      return '#f9f9f9';
+    }
+
+    /**
+     * Apply color scheme with intensity
+     * Handles normal and colorblind modes
+     */
+    function applyColorScheme(type, intensity) {
+      const scheme = appState.colorblindMode ? COLORS.colorblind : COLORS.normal;
+      return scheme[type].replace('{intensity}', intensity.toFixed(2));
+    }
+
+    /**
+     * Update matrix info banner
+     * Shows metadata about current matrix
+     */
+    function updateMatrixInfo(msaI, msaJ, validPairs, method, positionLabelsI, positionLabelsJ) {
+      const methodText = method === 'count' ? 'by count' : 'by deviation from independence';
+      const referenceSummary = `${positionLabelsI.detail} × ${positionLabelsJ.detail}`;
+      document.getElementById('matrixInfo').innerHTML = 
+        `<p><strong>${referenceSummary}</strong> | Total pairs: ${validPairs}</p>`;
+    }
+
+    /**
+     * Show no matrix data message
+     * Handles empty state
+     */
+    function showNoMatrixData() {
+      document.getElementById('matrixInfo').innerHTML = '<p style="color: #666;">No valid residue pairs found.</p>';
+      document.getElementById('matrixDisplay').innerHTML = '';
+      document.getElementById('matrixContainer').style.display = 'block';
+    }
+
+    // ============================================================================
+    // CELL INFO POPUP - Show detailed statistics for matrix cells
+    // ============================================================================
+    
+    /**
+     * Show information popup for matrix cell
+     * Displays observed, expected, z-score, and frequency
+     */
+    function showCellInfo(event, cell) {
+      const data = extractCellData(cell);
+      const stats = calculateCellStats(data);
+      
+      // Update cell selection
+      clearCellSelections();
+      cell.classList.add('selected');
+      
+      // Render popup
+      renderCellPopup(data, stats);
+      positionPopup(cell);
+      setupPopupDismissal(cell);
+    }
+
+    /**
+     * Extract data from cell attributes
+     * Centralized data extraction
+     */
+    function extractCellData(cell) {
+      return {
+        aa1: cell.dataset.aa1,
+        aa2: cell.dataset.aa2,
+        count: parseInt(cell.dataset.count) || 0,
+        validPairs: parseInt(cell.dataset.validPairs),
+        iCount: parseInt(cell.dataset.iCount),
+        jCount: parseInt(cell.dataset.jCount)
+      };
+    }
+
+    /**
+     * Calculate cell statistics
+     * Expected value, z-score, percentage
+     */
+    function calculateCellStats(data) {
+      const expected = (data.iCount * data.jCount) / data.validPairs;
+      const variance = expected * (1 - data.iCount/data.validPairs) * (1 - data.jCount/data.validPairs);
+      const stdDev = Math.sqrt(variance);
+      const zScore = stdDev > 0 ? (data.count - expected) / stdDev : 0;
+      const percentage = (data.count / data.validPairs * 100);
+      
+      return { expected, zScore, percentage };
+    }
+
+    /**
+     * Clear all cell selections
+     * Cleanup helper
+     */
+    function clearCellSelections() {
+      document.querySelectorAll('.matrix-table td.selected').forEach(td => {
+        td.classList.remove('selected');
+      });
+    }
+
+    /**
+     * Render cell info popup
+     * Builds popup HTML
+     */
+    function renderCellPopup(data, stats) {
+      const popup = document.getElementById('cellInfoPopup');
+      popup.innerHTML = `
+        <h5>${data.aa1}/${data.aa2} Pair Information</h5>
+        <div class="info-row">
+          <span class="label">Observed count:</span>
+          <span class="value">${data.count}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Expected count:</span>
+          <span class="value">${stats.expected.toFixed(2)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Z-score:</span>
+          <span class="value">${stats.zScore.toFixed(2)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Frequency:</span>
+          <span class="value">${stats.percentage.toFixed(1)}%</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Pair:</span>
+          <span class="value">${data.aa1}/${data.aa2}</span>
+        </div>
+      `;
+    }
+
+    /**
+     * Position popup near cell
+     * Places popup to right of cell
+     */
+    function positionPopup(cell) {
+      const popup = document.getElementById('cellInfoPopup');
+      const rect = cell.getBoundingClientRect();
+      popup.style.left = (rect.right + 10) + 'px';
+      popup.style.top = rect.top + 'px';
+      popup.style.display = 'block';
+    }
+
+    /**
+     * Setup popup dismissal on outside click
+     * Manages click handler lifecycle
+     */
+    function setupPopupDismissal(cell) {
+      const popup = document.getElementById('cellInfoPopup');
+      
+      // Remove previous handler
+      document.removeEventListener('click', window._cellPopupClickHandler, true);
+
+      // Add new handler
+      window._cellPopupClickHandler = function(e) {
+        if (!popup.contains(e.target) && e.target !== cell) {
+          popup.style.display = 'none';
+          cell.classList.remove('selected');
+          document.removeEventListener('click', window._cellPopupClickHandler, true);
+        }
+      };
+      
+      setTimeout(() => {
+        document.addEventListener('click', window._cellPopupClickHandler, true);
+      }, 0);
+    }
+
+    // ============================================================================
+    // FREQUENCY DISPLAY - Individual position amino acid frequencies
+    // ============================================================================
+    
+    /**
+     * Display amino acid frequencies for two positions
+     * Shows bar charts for each position
+     */
+    function displayFrequencies(msaI, msaJ, refI, refJ, refPosI = null, refPosJ = null, highlightAA1 = null, highlightAA2 = null) {
+      const sequences = appState.fastaData.sequences;
+      const posI = parseInt(msaI) - 1;
+      const posJ = parseInt(msaJ) - 1;
+      
+      const { iCounts, jCounts, validSequences } = countPositionFrequencies(sequences, posI, posJ);
+
+      const positionLabelsI = buildPositionLabels(refPosI, msaI);
+      const positionLabelsJ = buildPositionLabels(refPosJ, msaJ);
+      updateFrequencyLabels(positionLabelsI.frequency, positionLabelsJ.frequency);
+      
+      renderFrequencyBars('iFrequencies', iCounts, validSequences, refI, highlightAA1);
+      renderFrequencyBars('jFrequencies', jCounts, validSequences, refJ, highlightAA2);
+      
+      document.getElementById('frequencyContainer').style.display = 'block';
+    }
+
+    /**
+     * Count amino acid frequencies at two positions
+     * Returns counts and total valid sequences
+     */
+    function countPositionFrequencies(sequences, posI, posJ) {
+      const iCounts = {};
+      const jCounts = {};
+      let validSequences = 0;
+      
+      AMINO_ACIDS.forEach(aa => {
+        iCounts[aa] = 0;
+        jCounts[aa] = 0;
+      });
+      
+      sequences.forEach(seq => {
+        const aaI = getAminoAcidAt(seq, posI);
+        const aaJ = getAminoAcidAt(seq, posJ);
+        
+        if (AMINO_ACIDS.includes(aaI) && AMINO_ACIDS.includes(aaJ)) {
+          iCounts[aaI]++;
+          jCounts[aaJ]++;
+          validSequences++;
+        }
+      });
+      
+      return { iCounts, jCounts, validSequences };
+    }
+
+    /**
+     * Update frequency section labels
+     * Sets position numbers in headers
+     */
+    function updateFrequencyLabels(labelI, labelJ) {
+      const labels = document.querySelectorAll('.frequency-section h5');
+      if (labels[0]) labels[0].textContent = labelI;
+      if (labels[1]) labels[1].textContent = labelJ;
+    }
+
+    /**
+     * Render frequency bars for a position
+     * Creates bar chart visualization
+     */
+    function renderFrequencyBars(elementId, counts, total, refAA, highlightAA) {
+      const html = AMINO_ACIDS
+        .filter(aa => counts[aa] > 0)
+        .map(aa => {
+          const count = counts[aa];
+          const percentage = total > 0 ? (count / total * 100) : 0;
+          const isWildType = aa === refAA;
+          const isHighlighted = aa === highlightAA;
+          
+          return `
+            <div class="freq-bar ${isHighlighted ? 'highlighted' : ''}">
+              <span class="freq-aa">${aa}</span>
+              <div class="freq-bar-bg">
+                <div class="freq-bar-fill ${isWildType ? 'wildtype' : ''}" style="width: ${percentage}%"></div>
+              </div>
+              <span class="freq-count">${count} (${percentage.toFixed(1)}%)</span>
+            </div>
+          `;
+        })
+        .join('');
+      
+      document.getElementById(elementId).innerHTML = html;
+    }
+
+    // ============================================================================
+    // COLORBLIND MODE - Toggle colorblind-friendly colors
+    // ============================================================================
+    
+    /**
+     * Toggle colorblind mode
+     * Updates state and refreshes display
+     */
+    function toggleColorblindMode() {
+      const checkbox = document.getElementById('colorblindToggle');
+      if (!checkbox) return;
+      appState.colorblindMode = !!checkbox.checked;
+      // keep any legacy 'active' class behavior if present
+      if (checkbox.classList) checkbox.classList.toggle('active', appState.colorblindMode);
+      refreshSelectedRowMatrix();
+    }
+
+    // ============================================================================
+    // UTILITY FUNCTIONS - General helpers
+    // ============================================================================
+    
+    /**
+     * Show no data message
+     * Displays empty state with custom message
+     */
+    function showNoDataMessage(message) {
+      document.getElementById('resultsDisplay').innerHTML = 
+        `<div class="no-data">${message}</div>`;
+    }
+  
+</script>
+</body>
+</html>

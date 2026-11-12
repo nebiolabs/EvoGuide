@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Multi-CSV D3 Protein Network</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  /* ===== General Page Styling ===== */
+  :root {
+    --bar-h: 46px;
+    --font: Arial, sans-serif;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: var(--font);
+    background: #f5f5f5;
+    color: #333;
+    font-size: 14px;
+  }
+
+  /* ===== Layout Containers ===== */
+  #topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #f4f6f8;
+    border-bottom: 1px solid #ccd;
+    font-size: 13px;
+  }
+  #leftControls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  #datasets {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  #actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* ===== Controls ===== */
+  #fileInput {
+    padding: 4px;
+  }
+
+  /* ===== Dataset Controls ===== */
+  .dataset {
+    background: #fff;
+    border: 1px solid #dde;
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dataset-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .dataset h4 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+  .dataset-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .dataset input[type=range] {
+    width: 120px;
+  }
+  .dataset input[type=number] {
+    width: 80px;
+    font-size: 11px;
+    padding: 2px 4px;
+    border: 1px solid #99b;
+    border-radius: 3px;
+  }
+  .dataset select {
+    font-size: 11px;
+    padding: 2px 4px;
+    border: 1px solid #99b;
+    border-radius: 3px;
+    background: #fff;
+  }
+  .column-selector {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .color-picker {
+    width: 30px;
+    height: 24px;
+    border: 1px solid #99b;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .modeToggle, .removeBtn, .updateBtn {
+    font-size: 11px;
+    padding: 3px 6px;
+    border: 1px solid #889;
+    background: #eef;
+    color: #234;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .removeBtn {
+    background: #fee;
+    border-color: #c88;
+    color: #833;
+  }
+  .updateBtn {
+    background: #e7f3ff;
+    border-color: #4a9eff;
+    color: #1a5a9e;
+    font-weight: 600;
+  }
+  .updateBtn:hover {
+    background: #d0e7ff;
+  }
+  .modeToggle.active {
+    background: #d5f7d5;
+    border-color: #4c8;
+    color: #173;
+  }
+
+  /* ===== SVG Network ===== */
+  svg {
+    width: 100%;
+    height: calc(100vh - var(--bar-h) - 50px);
+    background: #fff;
+    cursor: move;
+  }
+  .link {
+    stroke-opacity: 0.55;
+  }
+  .node {
+    stroke: #222;
+    stroke-width: 2px;
+    cursor: pointer;
+  }
+  .label {
+    font-size: 14px;
+    pointer-events: none;
+    fill: #222;
+    font-weight: 500;
+  }
+  .node.highlighted {
+    stroke: #ff6600;
+    stroke-width: 5px;
+    filter: drop-shadow(0 0 8px #ff6600);
+  }
+  .label.highlighted {
+    fill: #ff6600;
+    font-weight: bold;
+    font-size: 18px;
+    text-shadow: 0 0 4px rgba(255,102,0,0.5);
+  }
+
+  /* ===== Legend ===== */
+  #legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    padding: 4px 0;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .legend-color {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #3333;
+  }
+
+  /* ===== Help Icon and Tooltip ===== */
+  .help-container {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+  }
+  .help-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #007bff;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-left: 0;
+  }
+  .help-icon:hover {
+    background: #0056b3;
+    transform: scale(1.1);
+  }
+  .help-tooltip {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.92);
+    color: white;
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: normal;
+    width: 320px;
+    z-index: 999;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+  }
+  .help-container:hover .help-tooltip {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+</head>
+<body>
+<div id="topbar">
+  <div id="leftControls">
+    <input id="fileInput" type="file" multiple accept=".csv" />
+    <button id="updateAllBtn" class="updateBtn" style="display:none;">Update All</button>
+    <button id="physicsToggle" class="modeToggle" style="display:none;">Physics: ON</button>
+    <div id="status">Load CSV files (nodeA,nodeB,value).</div>
+    <div id="legend"></div>
+    <!-- Help icon with tooltip -->
+    <span class="help-container">
+      <span class="help-icon">?</span>
+      <div class="help-tooltip">
+        <strong>Protein Network Viewer Help</strong><br><br>
+        • <strong>Load CSVs:</strong> Drag and drop or use the file input to load one or more CSV files.<br>
+        • <strong>CSV Format:</strong> Each file should have <code>positionA</code>, <code>positionB</code>, and a numeric <code>value</code> (e.g., distance, score).<br>
+        • <strong>Pairs:</strong> Edges ("distances") are undirected; the relationships are assumed to be symmetrical.<br>
+        • <strong>Thresholds:</strong> Adjust min/max sliders to filter edges by value.<br>
+        • <strong>Update:</strong> Click <b>Update</b> to apply threshold changes.<br>
+        • <strong>Physics:</strong> Toggle physics to freeze or enable layout.<br>
+        • <strong>Search:</strong> Enter a number to highlight matching nodes.<br>
+        • <strong>Pin/Unpin:</strong> Drag nodes to reposition. Double-click to unpin.<br>
+        • <strong>Multiple Datasets:</strong> Overlay several networks for comparison.<br>
+        <br>
+        For best results, use consistent position naming. All edges are undirected.
+      </div>
+    </span>
+  </div>
+  <input id="searchBox" type="text" placeholder="Search number..." />
+  <div id="datasets"></div>
+</div>
+<svg id="net"></svg>
+<script>
+/* =======================
+   UI References & Globals
+   ======================= */
+const UI = {
+  fileInput: document.getElementById('fileInput'),
+  updateAllBtn: document.getElementById('updateAllBtn'),
+  physicsToggle: document.getElementById('physicsToggle'),
+  searchBox: document.getElementById('searchBox'),
+  datasetsPanel: document.getElementById('datasets'),
+  legendPanel: document.getElementById('legend'),
+  status: document.getElementById('status')
+};
+let datasets = [], nextDatasetId = 1, nodes = [];
+let simulation, linkSel, nodeSel, labelSel, zoom;
+let simulationFrozen = false, sliderInteracting = false, componentBoxes = [];
+const svg = d3.select('#net'), g = svg.append('g');
+const datasetColor = d3.scaleOrdinal(d3.schemeTableau10);
+const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+/* =======================
+   Utility Functions
+   ======================= */
+function updateStatus(msg) { UI.status.textContent = msg; }
+function refreshThresholdLabel(ds) {
+  if (ds._thresholdLabel) {
+    ds._thresholdLabel.textContent =
+      `Range: ${ds.minThreshold.toFixed(3)} - ${ds.maxThreshold.toFixed(3)} | links: ` +
+      ds.links.filter(l => l.value >= ds.minThreshold && l.value <= ds.maxThreshold).length;
+  }
+}
+function computeInitialThresholds(links) {
+  const values = links.map(l => l.value).filter(Number.isFinite).sort((a, b) => a - b);
+  return {
+    minThreshold: values[Math.floor(values.length * 0.25)] || values[0] || 0,
+    maxThreshold: values[Math.floor(values.length * 0.75)] || values[values.length - 1] || 1
+  };
+}
+function getCanvasMetrics() {
+  const width = window.innerWidth;
+  const barH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
+  const height = Math.max(window.innerHeight - barH, 200);
+  return { width, height, centerX: width / 2, centerY: height / 2 };
+}
+
+/* =======================
+   File & CSV Handling
+   ======================= */
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { addDatasetFromCSV(reader.result, file.name); }
+    catch (err) { updateStatus('Error parsing ' + file.name + ': ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+function getNumericColumns(raw) {
+  return raw.columns.filter(col => {
+    const testVal = raw[0][col];
+    return testVal !== undefined && testVal !== '' && !isNaN(+testVal);
+  });
+}
+
+function findColumnByNames(columns, lowerCols, names) {
+  for (const name of names) {
+    const idx = lowerCols.indexOf(name);
+    if (idx !== -1) return columns[idx];
+  }
+  return null;
+}
+
+function detectValueColumn(numericCols, columns, lowerCols) {
+  const priorities = ['zscore', 'distance', 'weight', 'value'];
+  for (const priority of priorities) {
+    const col = numericCols.find(c => lowerCols[columns.indexOf(c)] === priority);
+    if (col) return col;
+  }
+  return numericCols[0] || columns[2];
+}
+
+function detectNodeColumns(columns, lowerCols) {
+  // Prefer ref_i/ref_j or residue_i/residue_j for coevolution data
+  const sourceCol = findColumnByNames(columns, lowerCols, ['ref_i', 'residue_i']) || columns[0];
+  const targetCol = findColumnByNames(columns, lowerCols, ['ref_j', 'residue_j']) || (columns.length >= 2 ? columns[1] : columns[0]);
+  
+  let sourceMode = 'single', targetMode = 'single';
+  
+  // Check for composite mode (PDB-style data)
+  const hasChainI = lowerCols.includes('chain_i') && 
+                    (lowerCols.includes('resnum_i') || lowerCols.includes('resseq_i')) && 
+                    lowerCols.includes('res_i');
+  const hasChainJ = lowerCols.includes('chain_j') && 
+                    (lowerCols.includes('resnum_j') || lowerCols.includes('resseq_j')) && 
+                    lowerCols.includes('res_j');
+  
+  // Check for explicit source/target columns
+  if (lowerCols.some(c => c.startsWith('source')) && lowerCols.some(c => c.startsWith('target'))) {
+    const srcIdx = lowerCols.findIndex(c => c.startsWith('source'));
+    const tgtIdx = lowerCols.findIndex(c => c.startsWith('target'));
+    return {
+      sourceCol: columns[srcIdx],
+      targetCol: columns[tgtIdx],
+      sourceMode,
+      targetMode
+    };
+  }
+  
+  if (hasChainI && hasChainJ) {
+    sourceMode = targetMode = 'composite';
+    return { sourceCol: null, targetCol: null, sourceMode, targetMode };
+  }
+  
+  return { sourceCol, targetCol, sourceMode, targetMode };
+}
+
+function applyCoevolutionDefaults(ds, autoValueCol, lowerCols, columns) {
+  if (!autoValueCol) return;
+  
+  const valueColLower = lowerCols[columns.indexOf(autoValueCol)];
+  const values = ds.links.map(l => l.value);
+  
+  // Set defaults based on column name
+  if (valueColLower === 'zscore') {
+    ds.minThreshold = 2.4;
+    ds.maxThreshold = Math.max(...values);
+  } else if (valueColLower === 'distance') {
+    ds.minThreshold = 4;
+    ds.maxThreshold = 7;
+  }
+}
+
+function addDatasetFromCSV(text, filename) {
+  const raw = d3.csvParse(text.trim());
+  if (!raw.length) return updateStatus('Empty CSV ' + filename);
+  
+  const id = nextDatasetId++;
+  const color = datasetColor(id);
+  const numericCols = getNumericColumns(raw);
+  const lowerCols = raw.columns.map(c => c.toLowerCase());
+  
+  const autoValueCol = detectValueColumn(numericCols, raw.columns, lowerCols);
+  const { sourceCol, targetCol, sourceMode, targetMode } = detectNodeColumns(raw.columns, lowerCols);
+
+  const ds = {
+    id,
+    name: filename,
+    rawData: raw,
+    availableColumns: raw.columns,
+    availableValueColumns: numericCols.length ? numericCols : raw.columns,
+    selectedValueColumn: autoValueCol,
+    selectedSourceColumn: sourceCol,
+    selectedTargetColumn: targetCol,
+    sourceMode,
+    targetMode,
+    links: [],
+    minThreshold: 0,
+    maxThreshold: 1,
+    color
+  };
+  
+  processDatasetLinks(ds);
+  applyCoevolutionDefaults(ds, autoValueCol, lowerCols, raw.columns);
+  
+  datasets.push(ds);
+  rebuildUnifiedNodes();
+  renderDatasetControls();
+  updateStatus(`Adjust settings and click Update to visualize.`);
+}
+function createCompositeAccessor(columns, lowerCols, suffix) {
+  const chainCol = `chain_${suffix}`;
+  const resnumCol = lowerCols.includes(`resnum_${suffix}`) ? `resnum_${suffix}` : `resseq_${suffix}`;
+  const resCol = `res_${suffix}`;
+  
+  if (lowerCols.includes(chainCol) && lowerCols.includes(resnumCol) && lowerCols.includes(resCol)) {
+    return r => `${r[chainCol]}:${r[resnumCol]}:${r[resCol]}`;
+  }
+  return null;
+}
+
+function processDatasetLinks(ds) {
+  const raw = ds.rawData;
+  const columns = raw.columns || Object.keys(raw[0] || {});
+  const lowerCols = columns.map(c => c.toLowerCase());
+  
+  // Determine source accessor
+  let sourceAccessor;
+  if (ds.sourceMode === 'composite') {
+    sourceAccessor = createCompositeAccessor(columns, lowerCols, 'i') || (r => r[columns[0]]);
+  } else {
+    sourceAccessor = r => r[ds.selectedSourceColumn || columns[0]];
+  }
+  
+  // Determine target accessor
+  let targetAccessor;
+  if (ds.targetMode === 'composite') {
+    targetAccessor = createCompositeAccessor(columns, lowerCols, 'j') || (r => r[columns[1]]);
+  } else {
+    targetAccessor = r => r[ds.selectedTargetColumn || columns[1]];
+  }
+  
+  // Build links
+  const valueCol = ds.selectedValueColumn;
+  ds.links = raw
+    .map(r => ({
+      source: sourceAccessor(r),
+      target: targetAccessor(r),
+      value: +r[valueCol]
+    }))
+    .filter(d =>
+      d.source && d.target && 
+      !Number.isNaN(d.value) &&
+      String(d.source) !== '-' && 
+      String(d.target) !== '-'
+    );
+  
+  const thresholds = computeInitialThresholds(ds.links);
+  ds.minThreshold = thresholds.minThreshold;
+  ds.maxThreshold = thresholds.maxThreshold;
+}
+function rebuildUnifiedNodes() {
+  const nodeSet = new Set();
+  datasets.forEach(ds => ds.links.forEach(l => { nodeSet.add(l.source); nodeSet.add(l.target); }));
+  nodes = Array.from(nodeSet, id => ({ id }));
+}
+function filteredLinks() {
+  const out = [];
+  datasets.forEach(ds => {
+    ds.links.forEach(l => {
+      if (l.value >= ds.minThreshold && l.value <= ds.maxThreshold)
+        out.push({ ...l, datasetId: ds.id, color: ds.color });
+    });
+  });
+  return out;
+}
+
+/* =======================
+   UI Event Bindings
+   ======================= */
+function bindUIEvents() {
+  UI.fileInput.addEventListener('change', e => {
+    if (!e.target.files.length) return;
+    [...e.target.files].forEach(readFile);
+    UI.fileInput.value = '';
+  });
+  UI.updateAllBtn.addEventListener('click', () => {
+    updateGraph();
+    if (simulation && !simulationFrozen) simulation.alpha(0.5).restart();
+    updateStatus(`Updated all. Active nodes: ${nodes.length} | Active links: ${filteredLinks().length}`);
+  });
+  UI.physicsToggle.addEventListener('click', () => {
+    if (!simulation) return;
+    simulationFrozen = !simulationFrozen;
+    updatePhysicsToggleUI();
+    if (simulationFrozen) {
+      simulation.alphaTarget(0).stop();
+      updateStatus('Physics frozen. Drag nodes to reposition manually.');
+    } else {
+      simulation.alphaTarget(0.3).restart();
+      updateStatus('Physics activated. Physics will run continuously until toggled off.');
+    }
+  });
+  UI.searchBox.addEventListener('input', handleSearch);
+}
+function handleSearch(event) {
+  const raw = event.target.value.trim();
+  const digitsOnly = raw.replace(/\D/g, '');
+  if (raw !== digitsOnly) event.target.value = digitsOnly;
+  if (nodeSel) nodeSel.classed('highlighted', false).attr('r', 10);
+  if (labelSel) labelSel.classed('highlighted', false);
+  if (!digitsOnly || !nodeSel || !labelSel) return updateStatus('Ready. Add CSV files.');
+  const pattern = new RegExp(`(?:^|\\D)(${digitsOnly})(?:\\D|$)`);
+  const matchedNodes = nodes.filter(n => pattern.test(n.id));
+  if (!matchedNodes.length) return updateStatus(`No nodes found matching "${digitsOnly}"`);
+  const matchedIds = new Set(matchedNodes.map(n => n.id));
+  nodeSel.classed('highlighted', d => matchedIds.has(d.id)).attr('r', d => matchedIds.has(d.id) ? 14 : 10);
+  labelSel.classed('highlighted', d => matchedIds.has(d.id));
+  const focus = matchedNodes[0];
+  const transform = d3.zoomTransform(svg.node());
+  const { width, height } = getCanvasMetrics();
+  svg.transition().duration(750)
+    .call(zoom.transform, d3.zoomIdentity
+      .translate(width / 2 - focus.x * transform.k, height / 2 - focus.y * transform.k)
+      .scale(transform.k));
+  updateStatus(`Found ${matchedNodes.length} node(s) matching "${digitsOnly}": ${matchedNodes.map(n => n.id).join(', ')}`);
+}
+function updatePhysicsToggleUI() {
+  if (!UI.physicsToggle) return;
+  UI.physicsToggle.textContent = simulationFrozen ? 'Physics: OFF' : 'Physics: ON';
+  UI.physicsToggle.style.background = simulationFrozen ? '#fff' : '#4CAF50';
+  UI.physicsToggle.style.color = simulationFrozen ? '#333' : '#fff';
+  UI.physicsToggle.style.borderColor = simulationFrozen ? '#889' : '#4CAF50';
+}
+
+/* =======================
+   Dataset Controls & Legend
+   ======================= */
+function renderDatasetControls() {
+  UI.datasetsPanel.innerHTML = '';
+  UI.legendPanel.innerHTML = '';
+  UI.updateAllBtn.style.display = datasets.length ? 'block' : 'none';
+  UI.physicsToggle.style.display = datasets.length ? 'block' : 'none';
+  updatePhysicsToggleUI();
+  datasets.forEach(ds => {
+    delete ds._thresholdLabel;
+    const legendItem = document.createElement('div');
+    legendItem.className = 'legend-item';
+    legendItem.innerHTML = `<div class="legend-color" style="background:${ds.color}"></div><span>${ds.name}</span>`;
+    UI.legendPanel.appendChild(legendItem);
+    const wrap = document.createElement('div');
+    wrap.className = 'dataset';
+    const header = document.createElement('div');
+    header.className = 'dataset-header';
+    const title = document.createElement('h4');
+    title.textContent = ds.name;
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'removeBtn';
+    removeBtn.textContent = 'Remove';
+    removeBtn.addEventListener('click', () => {
+      datasets = datasets.filter(d => d !== ds);
+      rebuildUnifiedNodes();
+      simulation = null;
+      renderDatasetControls();
+      updateGraph();
+      updateStatus(`Removed ${ds.name}. Unused nodes removed.`);
+    });
+    header.appendChild(title); header.appendChild(removeBtn);
+    const controls = document.createElement('div');
+    controls.className = 'dataset-controls';
+    addColumnSelector(controls, ds, 'Node A', 'selectedSourceColumn', 'sourceMode');
+    addColumnSelector(controls, ds, 'Node B', 'selectedTargetColumn', 'targetMode');
+    addValueColumnSelector(controls, ds);
+    addThresholdControls(controls, ds);
+    addUpdateButton(controls, ds);
+    addColorPicker(controls, ds);
+    wrap.appendChild(header); wrap.appendChild(controls);
+    UI.datasetsPanel.appendChild(wrap);
+  });
+}
+function addColumnSelector(container, ds, label, prop, modeProp) {
+  if (ds[modeProp] === 'single') {
+    const selector = document.createElement('div');
+    selector.className = 'column-selector';
+    const lbl = document.createElement('label');
+    lbl.textContent = `${label}: `;
+    lbl.style.fontSize = '11px';
+    const select = document.createElement('select');
+    ds.availableColumns.forEach(col => {
+      const opt = document.createElement('option');
+      opt.value = col; opt.textContent = col;
+      if (col === ds[prop]) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', () => {
+      ds[prop] = select.value;
+      processDatasetLinks(ds);
+      rebuildUnifiedNodes();
+      simulation = null;
+      renderDatasetControls();
+      updateStatus(`Changed ${ds.name} ${label.toLowerCase()} to: ${ds[prop]}. Click Update to apply.`);
+    });
+    selector.appendChild(lbl); selector.appendChild(select);
+    container.appendChild(selector);
+  } else {
+    const lbl = document.createElement('span');
+    lbl.style.fontSize = '11px';
+    lbl.style.color = '#666';
+    lbl.textContent = `${label}: chain_${label === 'Node A' ? 'i' : 'j'}:resnum_${label === 'Node A' ? 'i' : 'j'}:res_${label === 'Node A' ? 'i' : 'j'}`;
+    container.appendChild(lbl);
+  }
+}
+function addValueColumnSelector(container, ds) {
+  const selector = document.createElement('div');
+  selector.className = 'column-selector';
+  const lbl = document.createElement('label');
+  lbl.textContent = 'Value: ';
+  lbl.style.fontSize = '11px';
+  const select = document.createElement('select');
+  ds.availableValueColumns.forEach(col => {
+    const opt = document.createElement('option');
+    opt.value = col; opt.textContent = col;
+    if (col === ds.selectedValueColumn) opt.selected = true;
+    select.appendChild(opt);
+  });
+  select.addEventListener('change', () => {
+    ds.selectedValueColumn = select.value;
+    processDatasetLinks(ds);
+    rebuildUnifiedNodes();
+    simulation = null;
+    renderDatasetControls();
+    updateStatus(`Changed ${ds.name} value column to: ${ds.selectedValueColumn}. Click Update to apply.`);
+  });
+  selector.appendChild(lbl); selector.appendChild(select);
+  container.appendChild(selector);
+}
+function addThresholdControls(container, ds) {
+  const vals = ds.links.map(l => l.value);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const step = (maxV - minV) / 200 || 0.01;
+
+  // Min threshold controls
+  const minLabel = document.createElement('span');
+  minLabel.textContent = 'Min: ';
+  minLabel.style.fontSize = '11px';
+  minLabel.style.marginRight = '5px';
+
+  const minRange = Object.assign(document.createElement('input'), { type: 'range', min: minV, max: maxV, step, value: ds.minThreshold });
+  const minNumInput = Object.assign(document.createElement('input'), {
+    type: 'number', min: minV, max: maxV, step,
+    value: ds.minThreshold.toFixed(3), title: 'Enter minimum threshold value'
+  });
+  minNumInput.style.width = '70px';
+  minNumInput.style.marginRight = '10px';
+
+  // Max threshold controls
+  const maxLabel = document.createElement('span');
+  maxLabel.textContent = 'Max: ';
+  maxLabel.style.fontSize = '11px';
+  maxLabel.style.marginRight = '5px';
+
+  const maxRange = Object.assign(document.createElement('input'), { type: 'range', min: minV, max: maxV, step, value: ds.maxThreshold });
+  const maxNumInput = Object.assign(document.createElement('input'), {
+    type: 'number', min: minV, max: maxV, step,
+    value: ds.maxThreshold.toFixed(3), title: 'Enter maximum threshold value'
+  });
+  maxNumInput.style.width = '70px';
+
+  const valLabel = document.createElement('span');
+  valLabel.style.fontSize = '11px';
+  valLabel.style.marginLeft = '10px';
+
+  container.append(minLabel, minRange, minNumInput, maxLabel, maxRange, maxNumInput, valLabel);
+  ds._thresholdLabel = valLabel;
+  refreshThresholdLabel(ds);
+
+  // Min slider event handlers
+  minRange.addEventListener('input', () => {
+    ds.minThreshold = +minRange.value;
+    // Ensure min doesn't exceed max
+    if (ds.minThreshold > ds.maxThreshold) {
+      ds.maxThreshold = ds.minThreshold;
+      maxRange.value = ds.maxThreshold;
+      maxNumInput.value = ds.maxThreshold.toFixed(3);
+    }
+    minNumInput.value = ds.minThreshold.toFixed(3);
+    refreshThresholdLabel(ds);
+    updateGraph({ skipPhysicsRestart: true, skipLayout: sliderInteracting });
+  });
+
+  minRange.addEventListener('pointerdown', () => {
+    sliderInteracting = true;
+    if (!simulationFrozen && simulation) simulation.stop();
+  });
+
+  minRange.addEventListener('pointerup', () => {
+    sliderInteracting = false;
+    if (!simulationFrozen && simulation) simulation.alpha(0.3).restart();
+  });
+
+  minNumInput.addEventListener('input', () => {
+    const val = clamp(parseFloat(minNumInput.value), minV, maxV);
+    if (!Number.isNaN(val)) {
+      ds.minThreshold = val;
+      if (ds.minThreshold > ds.maxThreshold) {
+        ds.maxThreshold = ds.minThreshold;
+        maxRange.value = ds.maxThreshold;
+        maxNumInput.value = ds.maxThreshold.toFixed(3);
+      }
+      minRange.value = val;
+      refreshThresholdLabel(ds);
+    }
+  });
+
+  minNumInput.addEventListener('blur', () => {
+    ds.minThreshold = clamp(ds.minThreshold, minV, maxV);
+    if (ds.minThreshold > ds.maxThreshold) {
+      ds.maxThreshold = ds.minThreshold;
+      maxRange.value = ds.maxThreshold;
+      maxNumInput.value = ds.maxThreshold.toFixed(3);
+    }
+    minNumInput.value = ds.minThreshold.toFixed(3);
+    minRange.value = ds.minThreshold;
+    refreshThresholdLabel(ds);
+  });
+
+  // Max slider event handlers
+  maxRange.addEventListener('input', () => {
+    ds.maxThreshold = +maxRange.value;
+    // Ensure max doesn't go below min
+    if (ds.maxThreshold < ds.minThreshold) {
+      ds.minThreshold = ds.maxThreshold;
+      minRange.value = ds.minThreshold;
+      minNumInput.value = ds.minThreshold.toFixed(3);
+    }
+    maxNumInput.value = ds.maxThreshold.toFixed(3);
+    refreshThresholdLabel(ds);
+    updateGraph({ skipPhysicsRestart: true, skipLayout: sliderInteracting });
+  });
+
+  maxRange.addEventListener('pointerdown', () => {
+    sliderInteracting = true;
+    if (!simulationFrozen && simulation) simulation.stop();
+  });
+
+  maxRange.addEventListener('pointerup', () => {
+    sliderInteracting = false;
+    if (!simulationFrozen && simulation) simulation.alpha(0.3).restart();
+  });
+
+  maxNumInput.addEventListener('input', () => {
+    const val = clamp(parseFloat(maxNumInput.value), minV, maxV);
+    if (!Number.isNaN(val)) {
+      ds.maxThreshold = val;
+      if (ds.maxThreshold < ds.minThreshold) {
+        ds.minThreshold = ds.maxThreshold;
+        minRange.value = ds.minThreshold;
+        minNumInput.value = ds.minThreshold.toFixed(3);
+      }
+      maxRange.value = val;
+      refreshThresholdLabel(ds);
+    }
+  });
+
+  maxNumInput.addEventListener('blur', () => {
+    ds.maxThreshold = clamp(ds.maxThreshold, minV, maxV);
+    if (ds.maxThreshold < ds.minThreshold) {
+      ds.minThreshold = ds.maxThreshold;
+      minRange.value = ds.minThreshold;
+      minNumInput.value = ds.minThreshold.toFixed(3);
+    }
+    maxNumInput.value = ds.maxThreshold.toFixed(3);
+    maxRange.value = ds.maxThreshold;
+    refreshThresholdLabel(ds);
+  });
+}
+function addUpdateButton(container, ds) {
+  const updateBtn = Object.assign(document.createElement('button'), {
+    className: 'updateBtn',
+    textContent: 'Update',
+    title: 'Apply threshold changes and refresh graph'
+  });
+  updateBtn.addEventListener('click', () => {
+    updateGraph();
+    if (simulation && !simulationFrozen) simulation.alpha(0.5).restart();
+    updateStatus(`Updated. Active nodes: ${nodes.length} | Active links: ${filteredLinks().length}`);
+  });
+  container.appendChild(updateBtn);
+}
+function addColorPicker(container, ds) {
+  const colorPicker = Object.assign(document.createElement('input'), {
+    type: 'color',
+    className: 'color-picker',
+    value: ds.color,
+    title: 'Choose edge color'
+  });
+  colorPicker.addEventListener('change', () => {
+    ds.color = colorPicker.value;
+    renderDatasetControls();
+    if (simulation) {
+      g.selectAll('line.link').filter(d => d.datasetId === ds.id)
+        .attr('stroke', ds.color);
+    }
+    updateStatus(`Changed ${ds.name} color to ${ds.color}`);
+  });
+  container.appendChild(colorPicker);
+}
+
+/* =======================
+   D3 Simulation & Layout
+   ======================= */
+// Detect disconnected components in the graph using BFS
+// Returns component sizes and assigns componentIndex to each node
+// Used to lay out separate clusters in different screen regions
+function computeComponents(nodeList, linkList) {
+  // Build adjacency list
+  const neighbors = new Map(nodeList.map(n => [n.id, new Set()]));
+  linkList.forEach(l => {
+    const src = typeof l.source === 'object' ? l.source.id : l.source;
+    const tgt = typeof l.target === 'object' ? l.target.id : l.target;
+    neighbors.get(src)?.add(tgt);
+    neighbors.get(tgt)?.add(src);
+  });
+
+  // BFS to find connected components
+  const visited = new Map();
+  const componentSizes = [];
+  let componentIndex = 0;
+
+  nodeList.forEach(n => {
+    if (visited.has(n.id)) return;
+    const stack = [n.id];
+    visited.set(n.id, componentIndex);
+    let count = 1;
+    while (stack.length) {
+      const cur = stack.pop();
+      neighbors.get(cur)?.forEach(next => {
+        if (!visited.has(next)) {
+          visited.set(next, componentIndex);
+          stack.push(next);
+          count++;
+        }
+      });
+    }
+    componentSizes[componentIndex++] = count;
+  });
+
+  nodeList.forEach(n => n.componentIndex = visited.get(n.id));
+  return { componentSizes };
+}
+function updateGraph(options = {}) {
+  const { skipPhysicsRestart = false, skipLayout = false } = options;
+  const links = filteredLinks();
+
+  if (!simulation) initSimulation();
+
+  simulation.nodes(nodes);
+
+  // Update nodes
+  nodeSel = g.selectAll('circle.node').data(nodes, d => d.id);
+  nodeSel.exit().remove();
+  
+  // Initialize positions for new nodes at canvas center
+  const { centerX, centerY } = getCanvasMetrics();
+  const nodeEnter = nodeSel.enter()
+    .append('circle')
+    .attr('class', 'node')
+    .attr('r', 10)
+    .attr('fill', '#4a9eff')
+    .each(d => {
+      // Initialize new nodes at center if they don't have positions
+      if (d.x === undefined || d.y === undefined) {
+        d.x = centerX + (Math.random() - 0.5) * 50;
+        d.y = centerY + (Math.random() - 0.5) * 50;
+      }
+    })
+    .call(d3.drag().on('start', dragstarted).on('drag', dragged).on('end', dragended))
+    .on('dblclick', unpinNode);
+  nodeSel = nodeEnter.merge(nodeSel);
+
+  // Update labels
+  labelSel = g.selectAll('text.label').data(nodes, d => d.id);
+  labelSel.exit().remove();
+  const labelEnter = labelSel.enter()
+    .append('text')
+    .attr('class', 'label')
+    .text(d => d.id);
+  labelSel = labelEnter.merge(labelSel);
+
+  // Update links
+  linkSel = g.selectAll('line.link')
+    .data(links, d => `${d.source}|${d.target}|${d.datasetId}`);
+  linkSel.exit().remove();
+  const linkEnter = linkSel.enter()
+    .append('line')
+    .attr('class', 'link')
+    .attr('stroke', d => d.color);
+  linkSel = linkEnter.merge(linkSel);
+
+  const strokeScale = links.length
+    ? d3.scaleLinear().domain(d3.extent(links, d => d.value)).range([1, 4])
+    : null;
+  linkSel.attr('stroke-width', d => strokeScale ? strokeScale(d.value) : 1);
+
+  simulation.force('link').links(links);
+
+  if (!skipLayout && !simulationFrozen) {
+    const componentInfo = computeComponents(nodes, links);
+    componentBoxes = layoutComponents(componentInfo);
+  }
+  componentBoxes.forEach((box, idx) => {
+    nodes.filter(n => n.componentIndex === idx).forEach(n => { n.componentBox = box; });
+  });
+  if (!simulationFrozen && !skipPhysicsRestart) {
+    simulation.alpha(0.35).restart();
+  } else {
+    ticked();
+  }
+
+  updateStatus(`Active nodes: ${nodes.length} | Active links: ${links.length}`);
+}
+function initSimulation() {
+  g.selectAll('*').remove();
+
+  // Initialize node positions at center
+  const { centerX, centerY } = getCanvasMetrics();
+  nodes.forEach(n => {
+    if (n.x === undefined || n.y === undefined) {
+      n.x = centerX + (Math.random() - 0.5) * 50;
+      n.y = centerY + (Math.random() - 0.5) * 50;
+    }
+  });
+
+  nodeSel = g.append('g').selectAll('circle.node').data(nodes, d => d.id).enter()
+    .append('circle').attr('class', 'node').attr('r', 10)
+    .attr('fill', '#4a9eff')
+    .call(d3.drag().on('start', dragstarted).on('drag', dragged).on('end', dragended))
+    .on('dblclick', unpinNode);
+
+  labelSel = g.append('g').selectAll('text.label').data(nodes, d => d.id).enter()
+    .append('text').attr('class', 'label').text(d => d.id);
+
+  // Create D3 force simulation for network layout
+  // Forces: links (pull connected nodes together), charge (push nodes apart),
+  // collide (prevent overlap). Parameters tuned for protein contact networks.
+  simulation = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink([]).id(d => d.id).distance(d => 40 + 4 * Math.log((d.value || 1) + 1)).strength(0.8))
+    .force('charge', d3.forceManyBody().strength(-250).distanceMax(300))
+    .force('collide', d3.forceCollide(25))
+    .alphaMin(0.001)
+    .alphaDecay(0.1)
+    .velocityDecay(0.7)
+    .on('tick', ticked)
+    .on('end', () => {
+      if (simulationFrozen) {
+        updatePhysicsToggleUI();
+        updateStatus(`Layout complete. Nodes: ${nodes.length} | Active links: ${filteredLinks().length} (drag nodes to reposition)`);
+      }
+    });
+
+  if (!simulationFrozen) simulation.alphaTarget(0.3).restart();
+  updateZoom();
+}
+function applyBounds(node) {
+  if (!node.componentBox) return;
+  const { x0, y0, x1, y1 } = node.componentBox;
+  const r = 10;
+
+  // If the node is actively being dragged or was dragged by the user,
+  // allow it to be outside the box (do not clamp).
+  if (node._dragging || node._allowOutside) return;
+
+  // Clamp pinned coords and node position otherwise.
+  if (node.fx !== undefined) node.fx = clamp(node.fx, x0 + r, x1 - r);
+  if (node.fy !== undefined) node.fy = clamp(node.fy, y0 + r, y1 - r);
+  if (node.fx !== undefined || node.fy !== undefined) return;
+
+  node.x = clamp(node.x, x0 + r, x1 - r);
+  node.y = clamp(node.y, y0 + r, y1 - r);
+}
+function ticked() {
+  if (nodeSel) nodeSel.each(applyBounds);
+  if (linkSel) {
+    linkSel
+      .attr('x1', d => d.source.x)
+      .attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x)
+      .attr('y2', d => d.target.y);
+  }
+  nodeSel.attr('cx', d => d.x).attr('cy', d => d.y);
+  labelSel.attr('x', d => d.x + 12).attr('y', d => d.y + 5);
+}
+function dragstarted(event, d) {
+  d._dragging = true; 
+  d._allowOutside = false; // reset allow flag while starting new drag
+  d.fx = d.x;
+  d.fy = d.y;
+  
+  // If physics is frozen, temporarily enable it just for smooth dragging
+  if (simulationFrozen && simulation) {
+    d._wasFrozen = true;
+    // simulation.alphaTarget(0.3).restart();
+  }
+}
+function dragged(event, d) {
+  d.fx = event.x;
+  d.fy = event.y;
+  
+  // If physics is frozen, manually update position immediately
+  if (simulationFrozen) {
+    d.x = event.x;
+    d.y = event.y;
+    ticked();
+  }
+}
+function dragended(event, d) {
+  d._dragging = false;
+  // Allow the node to remain outside its box after being dragged.
+  d._allowOutside = true;
+  
+  // If physics was frozen before drag, stop simulation again
+  if (d._wasFrozen && simulation) {
+    simulation.alphaTarget(0);
+    simulation.stop();
+    delete d._wasFrozen;
+  }
+  
+  // Keep the node pinned at the released coordinates; user can double-click to unpin.
+  ticked();
+}
+function unpinNode(event, d) {
+  // remove the pinned properties entirely and clear outside flag
+  delete d.fx;
+  delete d.fy;
+  delete d._allowOutside;
+}
+// Lay out disconnected components in a row-based grid
+// Larger components get larger bounding boxes (scaled by sqrt of size)
+// Components are sorted largest-first and wrapped to fit canvas width
+function layoutComponents(componentInfo) {
+  const { componentSizes } = componentInfo;
+  const { width, height } = getCanvasMetrics();
+  const padding = 60;
+  
+  // Calculate box dimensions based on component size
+  const boxes = componentSizes.map((size, i) => ({
+    id: i,
+    w: Math.sqrt(size) * Math.log10(size) * 100 + 20,
+    h: Math.sqrt(size) * Math.log10(size) * 100 + 20,
+    size
+  })).sort((a, b) => b.size - a.size);
+
+  // Place boxes left-to-right, wrapping to new row when needed
+  let x = padding, y = padding, rowH = 0;
+  boxes.forEach(box => {
+    if (x + box.w > width - padding) {
+      x = padding;
+      y += rowH + padding;
+      rowH = 0;
+    }
+    box.x = x;
+    box.y = y;
+    x += box.w + padding;
+    rowH = Math.max(rowH, box.h);
+  });
+
+  return boxes.map(box => ({
+    id: box.id,
+    x0: box.x, y0: box.y,
+    x1: box.x + box.w, y1: box.y + box.h
+  })).reduce((acc, box) => {
+    acc[box.id] = box;
+    return acc;
+  }, []);
+}
+function updateZoom() {
+  zoom = d3.zoom().scaleExtent([0.2, 5]).on('zoom', event => g.attr('transform', event.transform));
+  svg.call(zoom);
+}
+
+/* =======================
+   Startup
+   ======================= */
+bindUIEvents();
+initSimulation();
+updateStatus('Initializing...');
+// Expose datasets for debugging
+window.__getDatasets = () => datasets;
+</script>
+</body>
+</html>

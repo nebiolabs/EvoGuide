@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>GroupSim 1D Analysis</title>
+<style>
+  /* =========================================================================
+     Default sizes and colors
+     ========================================================================= */
+  :root {
+    --score-bar-width: 8px;
+    --score-bar-gap: 4px;
+    --aa-chart-min-width: 720px;
+    --aa-bar-gap: 22px;
+    --color-primary: #4CAF50;
+    --color-primary-hover: #43a047;
+    --color-selected: #2196F3;
+    --color-border: #ddd;
+    --color-background: #f9f9f9;
+    --color-text: #333;
+    --color-text-muted: #666;
+  }
+
+  /* =========================================================================
+     Styles
+     ========================================================================= */
+  body { font-family: Arial, sans-serif; margin: 20px; background: var(--color-background); }
+  h1 { color: var(--color-text); }
+
+  /* =========================================================================
+     Controls Section
+     ========================================================================= */
+  .controls { 
+    margin: 20px 0; 
+    padding: 15px; 
+    background: #fff; 
+    border: 1px solid var(--color-border); 
+    border-radius: 5px; 
+  }
+  .controls label { margin-right: 10px; font-weight: bold; }
+  .controls input, .controls select { margin-right: 20px; padding: 5px; }
+  .controls button { 
+    margin-right: 15px; 
+    padding: 6px 12px; 
+    border: 1px solid var(--color-primary); 
+    background: var(--color-primary); 
+    color: white; 
+    border-radius: 4px; 
+    cursor: pointer; 
+    font-size: 15px; 
+    transition: background 0.2s; 
+  }
+  .controls button:hover { background: var(--color-primary-hover); }
+
+  /* =========================================================================
+     Data Table
+     ========================================================================= */
+  #dataTable { width: auto; border-collapse: collapse; background: white; margin: 10px 0; }
+  #dataTable th, #dataTable td { 
+    border: 1px solid var(--color-border); 
+    padding: 6px 9px; 
+    text-align: left; 
+    white-space: nowrap; 
+  }
+  #dataTable th { background-color: var(--color-primary); color: white; position: sticky; top: 0; }
+  #dataTable th[style*="cursor: pointer"]:hover { 
+    background-color: var(--color-primary-hover); 
+    text-decoration: underline; 
+  }
+  #dataTable tr:nth-child(even) { background-color: #f2f2f2; }
+
+  /* =========================================================================
+     Score Bar Graph
+     ========================================================================= */
+  .bar-graph { 
+    margin: 20px 0; 
+    padding: 20px; 
+    background: white; 
+    border: 1px solid var(--color-border); 
+    border-radius: 5px; 
+  }
+  .bar-graph h2 { margin-top: 0; color: var(--color-text); }
+  .graph-wrapper { position: relative; padding-bottom: 60px; }
+  .graph-scroll { 
+    margin-left: 60px; 
+    padding-bottom: 10px; 
+    overflow-x: auto; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: flex-start; 
+    width: calc(100% - 60px); 
+    max-width: calc(100% - 60px); 
+  }
+  .bar-container { 
+    display: flex; 
+    align-items: flex-end; 
+    height: 300px; 
+    gap: var(--score-bar-gap); 
+    padding: 10px var(--score-bar-gap) 0 0; 
+    min-width: max-content; 
+  }
+
+  /* Score bars */
+  .bar { 
+    background: var(--color-primary); 
+    border-radius: 2px 2px 0 0; 
+    transition: all 0.2s; 
+    cursor: pointer; 
+    position: relative; 
+    width: var(--score-bar-width); 
+    flex: 0 0 var(--score-bar-width); 
+  }
+  .bar:hover { opacity: 0.8; }
+  .bar.filtered { background: #ccc; opacity: 0.5; }
+  .bar.selected { 
+    background: var(--color-selected); 
+    box-shadow: 0 0 8px rgba(33, 150, 243, 0.6); 
+  }
+  .bar.filtered.selected { background: var(--color-selected); opacity: 1; }
+
+  /* Axis styles */
+  .x-axis { 
+    display: flex; 
+    gap: var(--score-bar-gap); 
+    font-size: 12px; 
+    color: var(--color-text-muted); 
+    margin-top: 8px; 
+    min-width: max-content; 
+    padding: 0 var(--score-bar-gap) 0 0; 
+  }
+  .x-tick { width: var(--score-bar-width); text-align: center; white-space: nowrap; }
+  .y-axis { 
+    position: absolute; 
+    left: 0; 
+    top: 0; 
+    bottom: 40px; 
+    width: 50px; 
+    display: flex; 
+    flex-direction: column; 
+    justify-content: space-between; 
+    font-size: 13px; 
+    color: var(--color-text-muted); 
+  }
+  .y-axis-label { 
+    position: absolute; 
+    left: 10px; 
+    top: 50%; 
+    transform: rotate(-90deg) translateX(-50%); 
+    transform-origin: left center; 
+    font-weight: bold; 
+    color: var(--color-text); 
+    white-space: nowrap; 
+  }
+  .x-axis-label { 
+    position: absolute; 
+    bottom: 5px; 
+    left: 50%; 
+    transform: translateX(-50%); 
+    font-weight: bold; 
+    color: var(--color-text); 
+  }
+
+  /* =========================================================================
+     Content Layout (Table + AA Distribution)
+     ========================================================================= */
+  .content-wrapper { display: flex; gap: 0px; align-items: flex-start; }
+  .table-section { flex: 0 0 450px; min-width: 450px; }
+
+  /* =========================================================================
+     AA Distribution Chart
+     ========================================================================= */
+  .aa-distribution { 
+    flex: 1; 
+    width: auto; 
+    max-width: 900px; 
+    padding: 8px; 
+    background: white; 
+    border: 1px solid var(--color-border); 
+    border-radius: 5px; 
+    position: sticky; 
+    top: 20px; 
+    margin-left: -110px;
+  }
+  .aa-distribution h3 { margin-top: 0; color: var(--color-text); font-size: 18px; }
+  .aa-chart-wrapper { 
+    position: relative; 
+    padding-left: 40px; 
+    padding-bottom: 30px; 
+    margin-top: 20px; 
+    overflow-x: auto; 
+    max-width: 100%; 
+  }
+  .aa-chart { 
+    display: flex; 
+    align-items: flex-end; 
+    height: 250px; 
+    gap: var(--aa-bar-gap); 
+    border-left: 2px solid var(--color-text); 
+    border-bottom: 2px solid var(--color-text); 
+    padding: 10px 10px 0 10px; 
+    min-width: 0; 
+    width: calc(100% - 50px); 
+    max-width: calc(100% - 50px); 
+  }
+  .aa-bar-group { 
+    flex: 1; 
+    display: flex; 
+    flex-direction: row; 
+    gap: 2px; 
+    align-items: flex-end; 
+    justify-content: center; 
+    height: 100%; 
+  }
+  .aa-bar-single { 
+    flex: 1; 
+    min-width: 3px; 
+    width: 100%; 
+    border-radius: 2px 2px 0 0; 
+    transition: opacity 0.2s; 
+    cursor: pointer; 
+  }
+  .aa-bar-single:hover { opacity: 0.7; }
+
+  /* AA chart axis labels */
+  .aa-x-labels { 
+    display: flex; 
+    gap: var(--aa-bar-gap); 
+    margin-top: 5px; 
+    padding: 5px 10px 0 10px; 
+    min-width: 0; 
+    width: calc(100% - 50px); 
+    max-width: calc(100% - 50px); 
+  }
+  .aa-x-label { 
+    flex: 1; 
+    text-align: center; 
+    font-size: 13px; 
+    font-weight: bold; 
+    font-family: monospace; 
+    color: var(--color-text); 
+  }
+  .aa-y-axis { 
+    position: absolute; 
+    left: 0; 
+    top: 10px; 
+    bottom: 30px; 
+    width: 35px; 
+    display: flex; 
+    flex-direction: column; 
+    justify-content: space-between; 
+    font-size: 12px; 
+    color: var(--color-text-muted); 
+  }
+  .aa-y-tick { text-align: right; padding-right: 5px; }
+
+  /* AA chart legend */
+  .aa-legend { 
+    display: flex; 
+    gap: 15px; 
+    margin-top: 15px; 
+    padding-top: 15px; 
+    border-top: 1px solid var(--color-border); 
+    font-size: 14px; 
+    justify-content: center; 
+    flex-wrap: wrap; 
+  }
+  .aa-legend-item { display: flex; align-items: center; gap: 5px; }
+  .aa-legend-color { width: 20px; height: 15px; border-radius: 2px; }
+
+  /* =========================================================================
+     Position Metadata & Mode Controls
+     ========================================================================= */
+  .position-metadata { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 15px; 
+    font-size: 14px; 
+    color: #555; 
+    margin: 8px 0 0; 
+  }
+  .position-metadata span { display: flex; align-items: center; gap: 4px; }
+  .aa-mode-controls { 
+    display: flex; 
+    gap: 12px; 
+    align-items: center; 
+    margin: 12px 0 0; 
+    flex-wrap: wrap; 
+  }
+  .aa-mode-checkbox { 
+    display: inline-flex; 
+    align-items: center; 
+    gap: 8px; 
+    font-size: 15px; 
+    font-weight: 600; 
+    color: var(--color-text); 
+    cursor: pointer; 
+  }
+  .aa-mode-checkbox input { width: 16px; height: 16px; cursor: pointer; }
+  .aa-mode-label { font-size: 14px; color: #555; }
+
+  /* =========================================================================
+     Tooltip
+     ========================================================================= */
+  .tooltip { 
+    position: fixed; 
+    pointer-events: none; 
+    background: rgba(0, 0, 0, 0.85); 
+    color: #fff; 
+    padding: 6px 8px; 
+    border-radius: 4px; 
+    font-size: 13px; 
+    z-index: 1000; 
+    display: none; 
+  }
+
+  /* =========================================================================
+     AA Data Table
+     ========================================================================= */
+  .aa-data-table-wrapper {
+    margin-top: 15px;
+    overflow-x: auto;
+  }
+  .aa-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    font-size: 14px;
+  }
+  .aa-data-table th,
+  .aa-data-table td {
+    border: 1px solid #e0e0e0;
+    padding: 4px 6px;
+    text-align: center;
+    min-width: 35px;
+  }
+  .aa-data-table th {
+    background-color: #f5f5f5;
+    font-weight: bold;
+    color: var(--color-text);
+    position: sticky;
+    top: 0;
+    font-family: monospace;
+  }
+  .aa-data-table .group-col {
+    font-weight: bold;
+    background-color: #fafafa;
+    text-align: left;
+    padding-left: 12px;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .aa-data-table .freq-cell {
+    position: relative;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+  <h1>GroupSim 1D Analysis</h1>
+  
+  <div class="bar-graph">
+    <h2>Normalized Score Distribution Across All Positions</h2>
+    <div class="graph-wrapper">
+      <div class="y-axis-label">Normalized Score</div>
+      <div class="y-axis" id="yAxis"></div>
+      <div class="graph-scroll">
+        <div class="bar-container" id="barContainer"></div>
+        <div class="x-axis" id="xAxis"></div>
+      </div>
+      <div class="x-axis-label">MSA Position</div>
+    </div>
+  </div>
+  
+  <div class="controls">
+    <label>Show Top N Positions:</label>
+    <input type="number" id="topN" value="50" min="1" max="500" onchange="updateDisplay()" />
+    <label>Search Ref Pos:</label>
+    <input type="text" id="refIndexSearch" placeholder="Enter ref pos..." oninput="updateDisplay()" />
+    <button type="button" onclick="download1DData()" style="padding: 6px 12px; border: 1px solid #4CAF50; background: #4CAF50; color: white; border-radius: 4px; cursor: pointer;">Download Data</button>
+  </div>
+  
+  <div class="content-wrapper">
+    <div class="table-section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2>Top Scoring Positions</h2>
+      </div>
+      <table id="dataTable">
+        <thead id="tableHeader"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    
+    <div class="aa-distribution" id="aaDistribution" style="display: none;">
+      <h3>AA Distribution</h3>
+      <div class="position-metadata">
+        <span><strong>MSA Pos:</strong> <span id="selectedMsaIndex"></span></span>
+        <span><strong>Ref Pos:</strong> <span id="selectedRefIndex"></span></span>
+      </div>
+      <div class="aa-mode-controls">
+        <label class="aa-mode-checkbox">
+          <input type="checkbox" id="aaModeCheckbox" onchange="toggleAaDisplay(this)" />
+          Percentage View
+        </label>
+        <span id="aaModeLabel" class="aa-mode-label">Viewing Counts</span>
+      </div>
+      <div id="aaContent"></div>
+    </div>
+  </div>
+  
+  <div id="tooltip" class="tooltip"></div>
+  
+  <script>
+    // =========================================================================
+    // Constants
+    // =========================================================================
+    const ALL_AMINO_ACIDS = ['A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', '-'];
+    const COLOR_PALETTE = ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4', '#8BC34A', '#FFC107', '#E91E63', '#3F51B5'];
+    const TOOLTIP_OFFSET = 6;
+    const DATA_DOWNLOAD_PATH = "data/groupsim_1d_scores.csv";
+
+    // =========================================================================
+    // Data 
+    // =========================================================================
+    const allData = [{"rank":1,"msa_index":78,"ref_index":65.0,"jsd":0.9092,"score":0.9092,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 6, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 11, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":2,"msa_index":182,"ref_index":156.0,"jsd":0.9018,"score":0.9018,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 8, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 9, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":3,"msa_index":158,"ref_index":139.0,"jsd":0.8592,"score":0.8592,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 5, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 11, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":4,"msa_index":108,"ref_index":93.0,"jsd":0.8325,"score":0.8325,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 6, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 2, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 11, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":5,"msa_index":76,"ref_index":63.0,"jsd":0.8094,"score":0.8094,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 5, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 11, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":6,"msa_index":181,"ref_index":155.0,"jsd":0.797,"score":0.797,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 7, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 9, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":7,"msa_index":75,"ref_index":62.0,"jsd":0.7305,"score":0.7305,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 5, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 10, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":8,"msa_index":72,"ref_index":59.0,"jsd":0.6627,"score":0.6627,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 5, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 10, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":9,"msa_index":185,"ref_index":159.0,"jsd":0.6479,"score":0.6479,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 6, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":10,"msa_index":126,"ref_index":107.0,"jsd":0.6403,"score":0.6403,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 2, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 4}","Sub2_counts":"{\"A\": 11, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":11,"msa_index":103,"ref_index":88.0,"jsd":0.6382,"score":0.6382,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 2, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 11, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":12,"msa_index":178,"ref_index":152.0,"jsd":0.6238,"score":0.6238,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 2, \"V\": 1, \"W\": 0, \"Y\": 4}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 8, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":13,"msa_index":7,"ref_index":7.0,"jsd":0.6073,"score":0.6073,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 6, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 8}"},{"rank":14,"msa_index":59,"ref_index":52.0,"jsd":0.5774,"score":0.5774,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 5, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 10, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":15,"msa_index":180,"ref_index":154.0,"jsd":0.5731,"score":0.5731,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 8, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 9, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":16,"msa_index":125,"ref_index":106.0,"jsd":0.5636,"score":0.5636,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 2}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 8, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":17,"msa_index":188,"ref_index":162.0,"jsd":0.5276,"score":0.5276,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 4}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 6, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":18,"msa_index":48,"ref_index":41.0,"jsd":0.5089,"score":0.5089,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 3, \"M\": 5, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 3, \"W\": 0, \"Y\": 0}"},{"rank":19,"msa_index":169,"ref_index":null,"jsd":0.4838,"score":0.4838,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 11, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":20,"msa_index":110,"ref_index":95.0,"jsd":0.4819,"score":0.4819,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 9, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":21,"msa_index":74,"ref_index":61.0,"jsd":0.468,"score":0.468,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 2, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 2, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 4, \"Y\": 5}"},{"rank":22,"msa_index":129,"ref_index":110.0,"jsd":0.4647,"score":0.4647,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 2, \"Q\": 1, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 1, \"L\": 9, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":23,"msa_index":184,"ref_index":158.0,"jsd":0.4568,"score":0.4568,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 6, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 6, \"R\": 4, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":24,"msa_index":13,"ref_index":13.0,"jsd":0.454,"score":0.454,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":25,"msa_index":101,"ref_index":86.0,"jsd":0.4509,"score":0.4509,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 3, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 1, \"Y\": 2}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 11, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":26,"msa_index":130,"ref_index":111.0,"jsd":0.4458,"score":0.4458,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 5, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 7, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":27,"msa_index":164,"ref_index":145.0,"jsd":0.4406,"score":0.4406,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 3, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 6, \"F\": 0, \"G\": 0, \"H\": 1, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":28,"msa_index":15,"ref_index":15.0,"jsd":0.4405,"score":0.4405,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 2, \"N\": 4, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 3, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":29,"msa_index":127,"ref_index":108.0,"jsd":0.4398,"score":0.4398,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 8, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 9, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":30,"msa_index":57,"ref_index":50.0,"jsd":0.4201,"score":0.4201,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 6, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 9, \"W\": 0, \"Y\": 0}"},{"rank":31,"msa_index":24,"ref_index":24.0,"jsd":0.419,"score":0.419,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 1, \"E\": 6, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":32,"msa_index":162,"ref_index":143.0,"jsd":0.4188,"score":0.4188,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 9, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":33,"msa_index":183,"ref_index":157.0,"jsd":0.4184,"score":0.4184,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 3, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 1}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 7, \"Y\": 4}"},{"rank":34,"msa_index":9,"ref_index":9.0,"jsd":0.418,"score":0.418,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 8, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":35,"msa_index":136,"ref_index":117.0,"jsd":0.4014,"score":0.4014,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 2, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 11, \"W\": 0, \"Y\": 0}"},{"rank":36,"msa_index":100,"ref_index":85.0,"jsd":0.4013,"score":0.4013,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 4, \"F\": 1, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 5, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":37,"msa_index":35,"ref_index":32.0,"jsd":0.3995,"score":0.3995,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 7, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 5, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":38,"msa_index":109,"ref_index":94.0,"jsd":0.3973,"score":0.3973,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 5, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 8, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":39,"msa_index":19,"ref_index":19.0,"jsd":0.3949,"score":0.3949,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 6, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 6, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":40,"msa_index":142,"ref_index":123.0,"jsd":0.3918,"score":0.3918,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 6, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 3, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 7, \"Y\": 0}"},{"rank":41,"msa_index":60,"ref_index":53.0,"jsd":0.3877,"score":0.3877,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 3, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 4, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 6, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":42,"msa_index":52,"ref_index":45.0,"jsd":0.3864,"score":0.3864,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 6, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":43,"msa_index":62,"ref_index":55.0,"jsd":0.3707,"score":0.3707,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 5, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 1}"},{"rank":44,"msa_index":30,"ref_index":27.0,"jsd":0.3661,"score":0.3661,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 10, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":45,"msa_index":64,"ref_index":57.0,"jsd":0.3616,"score":0.3616,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 6, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":46,"msa_index":106,"ref_index":91.0,"jsd":0.3615,"score":0.3615,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 5, \"S\": 1, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 3, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 5}"},{"rank":47,"msa_index":157,"ref_index":138.0,"jsd":0.3553,"score":0.3553,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 7, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":48,"msa_index":54,"ref_index":47.0,"jsd":0.3504,"score":0.3504,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 1, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 7}"},{"rank":49,"msa_index":123,"ref_index":104.0,"jsd":0.3449,"score":0.3449,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 9, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":50,"msa_index":191,"ref_index":165.0,"jsd":0.3392,"score":0.3392,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 4, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 1, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 6, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":51,"msa_index":179,"ref_index":153.0,"jsd":0.3304,"score":0.3304,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 7, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 6, \"T\": 4, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":52,"msa_index":85,"ref_index":72.0,"jsd":0.3275,"score":0.3275,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 3, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 4, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 2, \"Q\": 4, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":53,"msa_index":174,"ref_index":148.0,"jsd":0.326,"score":0.326,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 3, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 6, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":54,"msa_index":159,"ref_index":140.0,"jsd":0.3214,"score":0.3214,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 3, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 11, \"W\": 0, \"Y\": 0}"},{"rank":55,"msa_index":137,"ref_index":118.0,"jsd":0.3126,"score":0.3126,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 3, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 4, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 1}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 11, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":56,"msa_index":176,"ref_index":150.0,"jsd":0.3076,"score":0.3076,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 6, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 4, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":57,"msa_index":46,"ref_index":39.0,"jsd":0.3044,"score":0.3044,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 6, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 5, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":58,"msa_index":80,"ref_index":67.0,"jsd":0.3025,"score":0.3025,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 5, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 11, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":59,"msa_index":173,"ref_index":147.0,"jsd":0.3002,"score":0.3002,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 1, \"W\": 0, \"Y\": 3}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 1, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}"},{"rank":60,"msa_index":87,"ref_index":74.0,"jsd":0.2973,"score":0.2973,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 3, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 9, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":61,"msa_index":105,"ref_index":90.0,"jsd":0.2928,"score":0.2928,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 2, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 8, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":62,"msa_index":131,"ref_index":112.0,"jsd":0.2899,"score":0.2899,"Sub1_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 2, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 1, \"Q\": 4, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":63,"msa_index":138,"ref_index":119.0,"jsd":0.2888,"score":0.2888,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 2, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 7, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":64,"msa_index":79,"ref_index":66.0,"jsd":0.2883,"score":0.2883,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 8, \"W\": 0, \"Y\": 0}"},{"rank":65,"msa_index":81,"ref_index":68.0,"jsd":0.2859,"score":0.2859,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 7, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 6, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}"},{"rank":66,"msa_index":135,"ref_index":116.0,"jsd":0.2843,"score":0.2843,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 1, \"V\": 4, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 8, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 3, \"W\": 0, \"Y\": 0}"},{"rank":67,"msa_index":104,"ref_index":89.0,"jsd":0.2799,"score":0.2799,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 9, \"W\": 0, \"Y\": 0}"},{"rank":68,"msa_index":193,"ref_index":167.0,"jsd":0.2781,"score":0.2781,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 4, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":69,"msa_index":22,"ref_index":22.0,"jsd":0.277,"score":0.277,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 4, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":70,"msa_index":53,"ref_index":46.0,"jsd":0.2636,"score":0.2636,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 5, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":71,"msa_index":84,"ref_index":71.0,"jsd":0.2626,"score":0.2626,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":72,"msa_index":143,"ref_index":124.0,"jsd":0.2618,"score":0.2618,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 4, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 2, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 1, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 5, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":73,"msa_index":187,"ref_index":161.0,"jsd":0.2596,"score":0.2596,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 1, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 8, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":74,"msa_index":83,"ref_index":70.0,"jsd":0.2562,"score":0.2562,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 5, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 5, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 6, \"W\": 0, \"Y\": 0}"},{"rank":75,"msa_index":33,"ref_index":30.0,"jsd":0.2529,"score":0.2529,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 4}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 2, \"W\": 5, \"Y\": 0}"},{"rank":76,"msa_index":40,"ref_index":null,"jsd":0.2494,"score":0.2494,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 3, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 3, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":77,"msa_index":11,"ref_index":11.0,"jsd":0.249,"score":0.249,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 4, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 8, \"W\": 0, \"Y\": 0}"},{"rank":78,"msa_index":146,"ref_index":127.0,"jsd":0.2485,"score":0.2485,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 5, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 0, \"T\": 5, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":79,"msa_index":95,"ref_index":82.0,"jsd":0.2478,"score":0.2478,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 2, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 3, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 3, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":80,"msa_index":171,"ref_index":null,"jsd":0.2468,"score":0.2468,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 8, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":81,"msa_index":82,"ref_index":69.0,"jsd":0.2448,"score":0.2448,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 7, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 11, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":82,"msa_index":88,"ref_index":75.0,"jsd":0.2407,"score":0.2407,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 2, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 1, \"N\": 3, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 3, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":83,"msa_index":121,"ref_index":102.0,"jsd":0.2357,"score":0.2357,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 1}","Sub2_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 4, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":84,"msa_index":18,"ref_index":18.0,"jsd":0.2322,"score":0.2322,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 3, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":85,"msa_index":90,"ref_index":77.0,"jsd":0.2273,"score":0.2273,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 9, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":86,"msa_index":177,"ref_index":151.0,"jsd":0.2265,"score":0.2265,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":87,"msa_index":160,"ref_index":141.0,"jsd":0.2232,"score":0.2232,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 11, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":88,"msa_index":58,"ref_index":51.0,"jsd":0.2229,"score":0.2229,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 4, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 3}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 10, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 1}"},{"rank":89,"msa_index":111,"ref_index":96.0,"jsd":0.2213,"score":0.2213,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 8, \"T\": 3, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":90,"msa_index":49,"ref_index":42.0,"jsd":0.2211,"score":0.2211,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 2, \"M\": 4, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 6, \"M\": 5, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":91,"msa_index":23,"ref_index":23.0,"jsd":0.2202,"score":0.2202,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 1, \"V\": 5, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 6, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":92,"msa_index":47,"ref_index":40.0,"jsd":0.2188,"score":0.2188,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 5, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 3, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 4, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":93,"msa_index":156,"ref_index":137.0,"jsd":0.2162,"score":0.2162,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":94,"msa_index":77,"ref_index":64.0,"jsd":0.2157,"score":0.2157,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":95,"msa_index":25,"ref_index":25.0,"jsd":0.2139,"score":0.2139,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 7, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 3, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 1, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":96,"msa_index":86,"ref_index":73.0,"jsd":0.2135,"score":0.2135,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 6, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 9, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":97,"msa_index":152,"ref_index":133.0,"jsd":0.2125,"score":0.2125,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 2}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 1, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 3, \"W\": 2, \"Y\": 0}"},{"rank":98,"msa_index":92,"ref_index":79.0,"jsd":0.2109,"score":0.2109,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 2}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 7}"},{"rank":99,"msa_index":132,"ref_index":113.0,"jsd":0.2092,"score":0.2092,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 4, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 1, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 3, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":100,"msa_index":189,"ref_index":163.0,"jsd":0.2092,"score":0.2092,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 4, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 3}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 9, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 1, \"Y\": 0}"},{"rank":101,"msa_index":51,"ref_index":44.0,"jsd":0.2091,"score":0.2091,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 10, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 1, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":102,"msa_index":153,"ref_index":134.0,"jsd":0.2016,"score":0.2016,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 5, \"K\": 0, \"L\": 3, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 9, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":103,"msa_index":128,"ref_index":109.0,"jsd":0.1951,"score":0.1951,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 1, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":104,"msa_index":55,"ref_index":48.0,"jsd":0.1949,"score":0.1949,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 6, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 9, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":105,"msa_index":139,"ref_index":120.0,"jsd":0.1943,"score":0.1943,"Sub1_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 9, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":106,"msa_index":45,"ref_index":38.0,"jsd":0.1921,"score":0.1921,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 6, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 4, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 5, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":107,"msa_index":102,"ref_index":87.0,"jsd":0.1911,"score":0.1911,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 5}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 7}"},{"rank":108,"msa_index":107,"ref_index":92.0,"jsd":0.1911,"score":0.1911,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 3, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 6, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 2, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":109,"msa_index":155,"ref_index":136.0,"jsd":0.189,"score":0.189,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 6, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 9, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":110,"msa_index":99,"ref_index":84.0,"jsd":0.1879,"score":0.1879,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":111,"msa_index":10,"ref_index":10.0,"jsd":0.1862,"score":0.1862,"Sub1_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 5, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 10, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":112,"msa_index":37,"ref_index":34.0,"jsd":0.1862,"score":0.1862,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 7, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":113,"msa_index":8,"ref_index":8.0,"jsd":0.1856,"score":0.1856,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 6, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 10, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":114,"msa_index":73,"ref_index":60.0,"jsd":0.1834,"score":0.1834,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 4, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 3, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 7, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":115,"msa_index":161,"ref_index":142.0,"jsd":0.1827,"score":0.1827,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 9, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":116,"msa_index":50,"ref_index":43.0,"jsd":0.1826,"score":0.1826,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 8, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 11, \"Y\": 0}"},{"rank":117,"msa_index":21,"ref_index":21.0,"jsd":0.1821,"score":0.1821,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 5, \"L\": 1, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 6, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":118,"msa_index":14,"ref_index":14.0,"jsd":0.1813,"score":0.1813,"Sub1_counts":"{\"A\": 4, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 9, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":119,"msa_index":98,"ref_index":83.0,"jsd":0.1809,"score":0.1809,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 7, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 10, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":120,"msa_index":61,"ref_index":54.0,"jsd":0.179,"score":0.179,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 8, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 11, \"W\": 0, \"Y\": 0}"},{"rank":121,"msa_index":91,"ref_index":78.0,"jsd":0.1776,"score":0.1776,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 3, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":122,"msa_index":12,"ref_index":12.0,"jsd":0.1759,"score":0.1759,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 5, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 9, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":123,"msa_index":166,"ref_index":null,"jsd":0.1717,"score":0.1717,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":124,"msa_index":186,"ref_index":160.0,"jsd":0.1709,"score":0.1709,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 8, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 3, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 8, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":125,"msa_index":16,"ref_index":16.0,"jsd":0.1707,"score":0.1707,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 3, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 3, \"K\": 1, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 5, \"W\": 0, \"Y\": 0}"},{"rank":126,"msa_index":93,"ref_index":80.0,"jsd":0.1678,"score":0.1678,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 3, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 4}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 11}"},{"rank":127,"msa_index":63,"ref_index":56.0,"jsd":0.1677,"score":0.1677,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 11, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":128,"msa_index":192,"ref_index":166.0,"jsd":0.1668,"score":0.1668,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 6, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 9, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":129,"msa_index":56,"ref_index":49.0,"jsd":0.1658,"score":0.1658,"Sub1_counts":"{\"A\": 0, \"C\": 1, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 6}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 10}"},{"rank":130,"msa_index":44,"ref_index":37.0,"jsd":0.1652,"score":0.1652,"Sub1_counts":"{\"A\": 7, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 11, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":131,"msa_index":42,"ref_index":35.0,"jsd":0.1645,"score":0.1645,"Sub1_counts":"{\"A\": 4, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 10, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":132,"msa_index":89,"ref_index":76.0,"jsd":0.1636,"score":0.1636,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 5, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 9, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":133,"msa_index":134,"ref_index":115.0,"jsd":0.1627,"score":0.1627,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 8}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 11}"},{"rank":134,"msa_index":149,"ref_index":130.0,"jsd":0.1548,"score":0.1548,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 2, \"L\": 3, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 2, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":135,"msa_index":29,"ref_index":null,"jsd":0.1544,"score":0.1544,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 3}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 3, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":136,"msa_index":144,"ref_index":125.0,"jsd":0.1543,"score":0.1543,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 4, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 5, \"T\": 3, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":137,"msa_index":133,"ref_index":114.0,"jsd":0.1534,"score":0.1534,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 6, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 2, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 11, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":138,"msa_index":17,"ref_index":17.0,"jsd":0.1519,"score":0.1519,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 8, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 10, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":139,"msa_index":163,"ref_index":144.0,"jsd":0.1497,"score":0.1497,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 4, \"E\": 0, \"F\": 0, \"G\": 3, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 5, \"E\": 0, \"F\": 0, \"G\": 2, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":140,"msa_index":175,"ref_index":149.0,"jsd":0.1477,"score":0.1477,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 8, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 11, \"Y\": 0}"},{"rank":141,"msa_index":41,"ref_index":null,"jsd":0.147,"score":0.147,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 5, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 7, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":142,"msa_index":140,"ref_index":121.0,"jsd":0.1461,"score":0.1461,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 6, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 10, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":143,"msa_index":154,"ref_index":135.0,"jsd":0.1446,"score":0.1446,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 7, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 11, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":144,"msa_index":26,"ref_index":26.0,"jsd":0.1391,"score":0.1391,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 6, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 9, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}"},{"rank":145,"msa_index":151,"ref_index":132.0,"jsd":0.1385,"score":0.1385,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 4, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 1, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 1, \"S\": 0, \"T\": 6, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":146,"msa_index":94,"ref_index":81.0,"jsd":0.1358,"score":0.1358,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 4, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 9, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":147,"msa_index":124,"ref_index":105.0,"jsd":0.1357,"score":0.1357,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 8, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":148,"msa_index":122,"ref_index":103.0,"jsd":0.1318,"score":0.1318,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 1, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 3, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":149,"msa_index":141,"ref_index":122.0,"jsd":0.1261,"score":0.1261,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 5, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 2, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 6, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 1}"},{"rank":150,"msa_index":168,"ref_index":null,"jsd":0.1239,"score":0.1239,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 6, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 2, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":151,"msa_index":148,"ref_index":129.0,"jsd":0.1225,"score":0.1225,"Sub1_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 3, \"T\": 3, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":152,"msa_index":43,"ref_index":36.0,"jsd":0.12,"score":0.12,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 5, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 8, \"V\": 0, \"W\": 0, \"Y\": 1}"},{"rank":153,"msa_index":172,"ref_index":146.0,"jsd":0.1199,"score":0.1199,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 1, \"W\": 2, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 6, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 4, \"W\": 0, \"Y\": 0}"},{"rank":154,"msa_index":170,"ref_index":null,"jsd":0.1158,"score":0.1158,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 3, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 1, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 4, \"V\": 3, \"W\": 0, \"Y\": 0}"},{"rank":155,"msa_index":34,"ref_index":31.0,"jsd":0.1152,"score":0.1152,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 1, \"E\": 2, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 4, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 2, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 1, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 7, \"W\": 0, \"Y\": 0}"},{"rank":156,"msa_index":20,"ref_index":20.0,"jsd":0.1149,"score":0.1149,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 5, \"Y\": 3}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 11, \"Y\": 0}"},{"rank":157,"msa_index":150,"ref_index":131.0,"jsd":0.1083,"score":0.1083,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 5, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 7, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 2, \"P\": 0, \"Q\": 1, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":158,"msa_index":190,"ref_index":164.0,"jsd":0.1065,"score":0.1065,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 8, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 11, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":159,"msa_index":120,"ref_index":101.0,"jsd":0.0828,"score":0.0828,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 2, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 1, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 3, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 1, \"H\": 0, \"I\": 0, \"K\": 2, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 1, \"Q\": 0, \"R\": 0, \"S\": 4, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":160,"msa_index":36,"ref_index":33.0,"jsd":0.0822,"score":0.0822,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 8, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 11, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":161,"msa_index":32,"ref_index":29.0,"jsd":0.0698,"score":0.0698,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 1, \"I\": 0, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 4, \"V\": 0, \"W\": 0, \"Y\": 1}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 2, \"T\": 4, \"V\": 4, \"W\": 0, \"Y\": 0}"},{"rank":162,"msa_index":31,"ref_index":28.0,"jsd":0.0611,"score":0.0611,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 2, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 1, \"T\": 0, \"V\": 1, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 3, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 3, \"L\": 1, \"M\": 0, \"N\": 4, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":163,"msa_index":194,"ref_index":168.0,"jsd":0.0583,"score":0.0583,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 7, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 1, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 8, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":164,"msa_index":145,"ref_index":126.0,"jsd":0.0567,"score":0.0567,"Sub1_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 4, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 2, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 7, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 2, \"W\": 0, \"Y\": 0}"},{"rank":165,"msa_index":167,"ref_index":null,"jsd":0.0451,"score":0.0451,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 4, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 1, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 11, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 0, \"M\": 0, \"N\": 0, \"P\": 0, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}"},{"rank":166,"msa_index":147,"ref_index":128.0,"jsd":0.035,"score":0.035,"Sub1_counts":"{\"A\": 0, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 2, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 2, \"M\": 0, \"N\": 0, \"P\": 4, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 0, \"V\": 0, \"W\": 0, \"Y\": 0}","Sub2_counts":"{\"A\": 1, \"C\": 0, \"D\": 0, \"E\": 0, \"F\": 0, \"G\": 0, \"H\": 0, \"I\": 0, \"K\": 0, \"L\": 1, \"M\": 0, \"N\": 0, \"P\": 7, \"Q\": 0, \"R\": 0, \"S\": 0, \"T\": 1, \"V\": 1, \"W\": 0, \"Y\": 0}"}];
+    const groupNames = ["Sub1", "Sub2"];
+
+    // =========================================================================
+    // State
+    // =========================================================================
+    let selectedMsaIndex = null;
+    let aaDisplayMode = 'counts';  
+    let sortColumn = null;
+    let sortAscending = true;
+    let displayedData = allData;
+
+    // =========================================================================
+    // DOM References
+    // =========================================================================
+    const tooltip = document.getElementById('tooltip');
+
+    // =========================================================================
+    // Tooltip Functions
+    // =========================================================================
+    function positionTooltip(event) {
+      if (!tooltip) return;
+      
+      const cursorX = event.clientX;
+      const cursorY = event.clientY;
+      let left = cursorX + TOOLTIP_OFFSET;
+      let top = cursorY + TOOLTIP_OFFSET;
+      
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+      
+      const rect = tooltip.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      
+      if (rect.right > viewportWidth) {
+        left = cursorX - rect.width - TOOLTIP_OFFSET;
+      }
+      if (rect.bottom > viewportHeight) {
+        top = cursorY - rect.height - TOOLTIP_OFFSET;
+      }
+      if (left < 0) {
+        left = Math.max(0, cursorX - rect.width / 2);
+      }
+      if (top < 0) {
+        top = Math.max(0, cursorY - rect.height / 2);
+      }
+      
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function showTooltip(content, event) {
+      if (!tooltip) return;
+      tooltip.innerHTML = content;
+      tooltip.style.display = 'block';
+      positionTooltip(event);
+    }
+
+    function hideTooltip() {
+      if (!tooltip) return;
+      tooltip.style.display = 'none';
+    }
+
+    // =========================================================================
+    // Utility Functions
+    // =========================================================================
+    function download1DData() {
+      const link = document.createElement('a');
+      link.href = DATA_DOWNLOAD_PATH;
+      link.download = DATA_DOWNLOAD_PATH.split('/').pop();
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function getGroupColors() {
+      const colors = {};
+      groupNames.forEach((name, idx) => {
+        colors[name] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
+      });
+      return colors;
+    }
+
+    function toggleAaDisplay(checkbox) {
+      const modeCheckbox = checkbox || document.getElementById('aaModeCheckbox');
+      const isPercentage = modeCheckbox ? modeCheckbox.checked : aaDisplayMode === 'Percentage';
+      aaDisplayMode = isPercentage ? 'Percentage' : 'counts';
+      
+      const modeLabel = document.getElementById('aaModeLabel');
+      if (modeLabel) {
+        modeLabel.textContent = aaDisplayMode === 'counts' ? 'Viewing Counts' : 'Viewing Percentages (%)';
+      }
+      
+      if (selectedMsaIndex !== null) {
+        const positionData = allData.find(d => d.msa_index === selectedMsaIndex);
+        if (positionData) {
+          showAADistribution(positionData);
+        }
+      }
+    }
+
+    function adjustAaPanelWidth() {
+      const aaPanel = document.getElementById('aaDistribution');
+      if (!aaPanel) return;
+      
+      // Allow the panel to size naturally but ensure content fits
+      const maxPanelWidth = Math.floor(window.innerWidth * 0.95);
+      aaPanel.style.maxWidth = `${maxPanelWidth}px`;
+      aaPanel.style.width = '';
+      
+      // Prevent overflow
+      const chartWrapper = aaPanel.querySelector('.aa-chart-wrapper');
+      if (chartWrapper) {
+        const wrapperWidth = chartWrapper.offsetWidth;
+        const adjustedWidth = Math.max(0, wrapperWidth - 50); 
+        const chart = chartWrapper.querySelector('.aa-chart');
+        const xLabels = chartWrapper.querySelector('.aa-x-labels');
+        if (chart) {
+          chart.style.width = `${adjustedWidth}px`;
+          chart.style.maxWidth = `${adjustedWidth}px`;
+        }
+        if (xLabels) {
+          xLabels.style.width = `${adjustedWidth}px`;
+          xLabels.style.maxWidth = `${adjustedWidth}px`;
+        }
+      }
+    }
+
+    // =========================================================================
+    // Display Update Functions
+    // =========================================================================
+    function updateDisplay() {
+      const topN = parseInt(document.getElementById('topN').value) || 50;
+      const searchTerm = document.getElementById('refIndexSearch').value.trim().toLowerCase();
+      
+      // Filter data
+      let filteredData = allData;
+      if (searchTerm) {
+        filteredData = allData.filter(row => {
+          const refIndex = row.ref_index !== null && row.ref_index !== undefined ? String(row.ref_index) : '';
+          return refIndex === searchTerm;
+        });
+      }
+      
+      // Get top N positions
+      displayedData = filteredData.slice(0, topN);
+      
+      // Update bar graph
+      updateBarGraph(allData, filteredData);
+      
+      // Update table
+      updateTable(displayedData);
+      
+      // Select top position by default
+      if (selectedMsaIndex === null && filteredData.length > 0) {
+        selectPosition(filteredData[0].msa_index);
+      }
+    }
+
+    // =========================================================================
+    // Bar Graph Functions
+    // =========================================================================
+    function updateBarGraph(data, filteredData = null) {
+      const container = document.getElementById('barContainer');
+      const yAxis = document.getElementById('yAxis');
+      const xAxis = document.getElementById('xAxis');
+      
+      hideTooltip();
+      
+      // Sort by index for the graph
+      const sortedData = [...data].sort((a, b) => a.msa_index - b.msa_index);
+      if (sortedData.length === 0) {
+        container.innerHTML = '';
+        yAxis.innerHTML = '';
+        xAxis.innerHTML = '';
+        return;
+      }
+      const maxScore = Math.max(...sortedData.map(d => d.score), 0.01);
+      
+      // Create Y-axis labels
+      const numLabels = 5;
+      yAxis.innerHTML = Array.from({ length: numLabels }, (_, i) => {
+        const value = (maxScore * (numLabels - 1 - i) / (numLabels - 1)).toFixed(2);
+        return `<div style="text-align: right; padding-right: 5px;">${value}</div>`;
+      }).join('');
+      
+      // Create X-axis labels
+      const labelTarget = 25;
+      const labelInterval = Math.max(1, Math.floor(sortedData.length / labelTarget));
+      xAxis.innerHTML = sortedData.map((d, idx) => {
+        const label = (idx % labelInterval === 0 || idx === sortedData.length - 1) ? d.msa_index : '';
+        return `<div class="x-tick">${label}</div>`;
+      }).join('');
+      
+      container.innerHTML = sortedData.map(d => {
+        const height = (d.score / maxScore) * 100;
+        const clampedHeight = Math.max(0, height);
+        const refIndex = (d.ref_index === null || d.ref_index === undefined) ? '' : d.ref_index;
+        
+        // Check if position is in the filtered results
+        const isFiltered = filteredData ? filteredData.some(fd => fd.msa_index === d.msa_index) : true;
+        const barClass = isFiltered ? 'bar' : 'bar filtered';
+        
+        return `<div class="${barClass}" data-index="${d.msa_index}" data-ref-index="${refIndex}" data-score="${d.score.toFixed(3)}" style="height: ${clampedHeight}%;"></div>`;
+      }).join('');
+      
+      const bars = container.querySelectorAll('.bar');
+      bars.forEach(bar => {
+        const index = parseInt(bar.getAttribute('data-index'), 10);
+        const score = bar.getAttribute('data-score');
+        const ref = bar.getAttribute('data-ref-index');
+        const refLabel = ref ? ref : '—';
+        
+        // Check if bar should be selected
+        if (selectedMsaIndex === index) {
+          bar.classList.add('selected');
+        }
+        
+        bar.addEventListener('mouseenter', event => {
+          showTooltip(`MSA Pos: ${index}<br/>Ref Pos: ${refLabel}<br/>Score: ${score}`, event);
+        });
+        bar.addEventListener('mousemove', positionTooltip);
+        bar.addEventListener('mouseleave', hideTooltip);
+        bar.addEventListener('click', () => selectPosition(index));
+      });
+    }
+
+    // =========================================================================
+    // Table Functions
+    // =========================================================================
+    function sortTable(columnKey) {
+      if (sortColumn === columnKey) {
+        sortAscending = !sortAscending;
+      } else {
+        sortColumn = columnKey;
+        sortAscending = true;
+      }
+      
+      displayedData.sort((a, b) => {
+        let valA = a[columnKey];
+        let valB = b[columnKey];
+        
+        // Handle null/undefined values
+        if (valA === null || valA === undefined) valA = -Infinity;
+        if (valB === null || valB === undefined) valB = -Infinity;
+        
+        if (valA < valB) return sortAscending ? -1 : 1;
+        if (valA > valB) return sortAscending ? 1 : -1;
+        return 0;
+      });
+      
+      updateTable(displayedData);
+    }
+
+    function updateTable(data) {
+      const header = document.getElementById('tableHeader');
+      const body = document.getElementById('tableBody');
+      
+      // Build header
+      const columns = [
+        { key: 'rank', label: 'Rank' },
+        { key: 'msa_index', label: 'MSA Pos' },
+        { key: 'ref_index', label: 'Ref Pos' },
+        { key: 'score', label: 'Score' }
+      ];
+      
+      let headerCols = columns.map(col => {
+        const arrow = sortColumn === col.key ? (sortAscending ? ' ▲' : ' ▼') : '';
+        return `<th style="cursor: pointer; user-select: none;" onclick="sortTable('${col.key}')">${col.label}${arrow}</th>`;
+      });
+      
+      header.innerHTML = '<tr>' + headerCols.join('') + '</tr>';
+      
+      // Build body
+      body.innerHTML = data.map(row => {
+        const refValue = (row.ref_index !== null && row.ref_index !== undefined) ? row.ref_index : '—';
+        const scoreValue = (row.score !== null && row.score !== undefined) ? row.score.toFixed(3) : '—';
+        let cells = [`<td>${row.rank}</td>`, `<td>${row.msa_index}</td>`, `<td>${refValue}</td>`, `<td>${scoreValue}</td>`];
+        const isSelected = row.msa_index === selectedMsaIndex ? ' style="background-color: #c8e6c9; font-weight: bold;"' : '';
+        return `<tr onclick="selectPosition(${row.msa_index})" style="cursor: pointer;"${isSelected}>${cells.join('')}</tr>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Position Selection
+    // =========================================================================
+    function selectPosition(index) {
+      selectedMsaIndex = index;
+      hideTooltip();
+      const positionData = allData.find(d => d.msa_index === index);
+      if (!positionData) return;
+      
+      // Highlight bar in top graph
+      const allBars = document.querySelectorAll('.bar');
+      allBars.forEach(bar => {
+        const barIndex = parseInt(bar.getAttribute('data-index'), 10);
+        if (barIndex === index) {
+          bar.classList.add('selected');
+        } else {
+          bar.classList.remove('selected');
+        }
+      });
+      
+      // Update selection in table
+      const rows = document.querySelectorAll('#tableBody tr');
+      rows.forEach(row => {
+        const rowIndex = parseInt(row.cells[1].textContent);
+        if (rowIndex === index) {
+          row.style.backgroundColor = '#c8e6c9';
+          row.style.fontWeight = 'bold';
+        } else {
+          row.style.backgroundColor = '';
+          row.style.fontWeight = '';
+        }
+      });
+      
+      // Show AA distribution
+      showAADistribution(positionData);
+    }
+
+    // =========================================================================
+    // AA Distribution Chart
+    // =========================================================================
+    function showAADistribution(data) {
+      const container = document.getElementById('aaDistribution');
+      const contentDiv = document.getElementById('aaContent');
+      const msaSpan = document.getElementById('selectedMsaIndex');
+      const refSpan = document.getElementById('selectedRefIndex');
+      
+      hideTooltip();
+      container.style.display = 'block';
+      
+      const msaValue = (data.msa_index !== null && data.msa_index !== undefined) ? data.msa_index : '—';
+      const refValue = (data.ref_index !== null && data.ref_index !== undefined) ? data.ref_index : '—';
+      msaSpan.textContent = msaValue;
+      refSpan.textContent = refValue;
+      
+      // Update mode controls
+      const modeLabelEl = document.getElementById('aaModeLabel');
+      if (modeLabelEl) {
+        modeLabelEl.textContent = aaDisplayMode === 'counts' ? 'Viewing Counts' : 'Viewing Percentages (%)';
+      }
+      const modeCheckboxEl = document.getElementById('aaModeCheckbox');
+      if (modeCheckboxEl) {
+        modeCheckboxEl.checked = aaDisplayMode === 'Percentage';
+      }
+      
+      // Generate colors for groups
+      const groupColors = getGroupColors();
+      
+      // Collect counts for each group
+      const groupData = {};
+      const groupTotals = {};
+      let maxCount = 0;
+      
+      groupNames.forEach(groupName => {
+        const countsKey = groupName + '_counts';
+        const parsedCounts = data[countsKey] ? JSON.parse(data[countsKey]) : {};
+        const numericCounts = {};
+        let totalForGroup = 0;
+        Object.entries(parsedCounts).forEach(([aaKey, value]) => {
+          const numericValue = Number(value) || 0;
+          numericCounts[aaKey] = numericValue;
+          maxCount = Math.max(maxCount, numericValue);
+          totalForGroup += numericValue;
+        });
+        groupData[groupName] = numericCounts;
+        groupTotals[groupName] = totalForGroup;
+      });
+      
+      const useCounts = aaDisplayMode === 'counts';
+      let maxValue = useCounts ? Math.max(maxCount, 1) : 0;
+      const aaValueMatrix = {};
+      
+      ALL_AMINO_ACIDS.forEach(aa => {
+        aaValueMatrix[aa] = {};
+        groupNames.forEach(groupName => {
+          const count = groupData[groupName][aa] || 0;
+          const total = groupTotals[groupName] || 0;
+          const percent = total > 0 ? (count / total) * 100 : 0;
+          const value = useCounts ? count : percent;
+          aaValueMatrix[aa][groupName] = { count, percent, value };
+          if (!useCounts) {
+            maxValue = Math.max(maxValue, value);
+          }
+        });
+      });
+      
+      // Build Y-axis
+      let html = '<div class="aa-chart-wrapper">';
+      html += '<div class="aa-y-axis">';
+      const yMax = useCounts ? Math.max(1, Math.ceil(maxValue)) : Math.max(1, Math.ceil(maxValue));
+      const divisions = useCounts ? 4 : 5;
+      const rawTicks = [];
+      for (let i = 0; i <= divisions; i++) {
+        rawTicks.push(Math.round((yMax / divisions) * (divisions - i)));
+      }
+      rawTicks.push(0);
+      const yTicks = [...new Set(rawTicks)]
+        .filter(tick => tick >= 0)
+        .sort((a, b) => b - a);
+      if (yTicks[0] !== yMax) {
+        yTicks.unshift(yMax);
+      }
+      if (yTicks[yTicks.length - 1] !== 0) {
+        yTicks.push(0);
+      }
+      if (yTicks.length === 1) {
+        yTicks.push(0);
+      }
+      yTicks.forEach(tick => {
+        const formattedTick = useCounts ? tick : `${tick}%`;
+        html += `<div class="aa-y-tick">${formattedTick}</div>`;
+      });
+      html += '</div>';
+      
+      // Build chart
+      html += '<div class="aa-chart">';
+      const yScaleMax = yMax > 0 ? yMax : 1;
+      
+      ALL_AMINO_ACIDS.forEach(aa => {
+        html += '<div class="aa-bar-group">';
+        groupNames.forEach(groupName => {
+          const valueEntry = aaValueMatrix[aa][groupName];
+          const color = groupColors[groupName] || '#999';
+          const proportionalHeight = yScaleMax > 0 ? (valueEntry.value / yScaleMax) * 100 : 0;
+          const hasValue = valueEntry.value > 0;
+          const displayHeight = hasValue ? Math.max(proportionalHeight, useCounts ? 1 : 0.75) : 0.2;
+          const percentRounded = valueEntry.percent.toFixed(1);
+          html += `<div class="aa-bar-single" data-group="${groupName}" data-aa="${aa}" data-count="${valueEntry.count}" data-percent="${percentRounded}" style="height: ${displayHeight}%; background-color: ${color};"></div>`;
+        });
+        html += '</div>';
+      });
+      
+      html += '</div>';
+      
+      // Add X-axis labels
+      html += '<div class="aa-x-labels">';
+      ALL_AMINO_ACIDS.forEach(aa => {
+        html += `<div class="aa-x-label">${aa}</div>`;
+      });
+      html += '</div>';
+      
+      html += '</div>';  // Close chart wrapper
+      
+      // Add legend
+      html += '<div class="aa-legend">';
+      groupNames.forEach(groupName => {
+        const color = groupColors[groupName] || '#999';
+        html += `<div class="aa-legend-item"><div class="aa-legend-color" style="background-color: ${color};"></div><span>${groupName}</span></div>`;
+      });
+      html += '</div>';
+      
+      // Add data table
+      html += '<div class="aa-data-table-wrapper">';
+      html += '<table class="aa-data-table">';
+      
+      // Table header
+      html += '<thead><tr><th>Group</th>';
+      ALL_AMINO_ACIDS.forEach(aa => {
+        html += `<th>${aa}</th>`;
+      });
+      html += '</tr></thead>';
+      
+      // Table body
+      html += '<tbody>';
+      
+      // Find max percentage across all groups and AAs for coloring
+      let maxPercent = 0;
+      groupNames.forEach(groupName => {
+        ALL_AMINO_ACIDS.forEach(aa => {
+          const valueEntry = aaValueMatrix[aa][groupName];
+          maxPercent = Math.max(maxPercent, valueEntry.percent);
+        });
+      });
+      
+      groupNames.forEach(groupName => {
+        html += '<tr>';
+        html += `<td class="group-col">Group ${groupName}</td>`;
+        
+        ALL_AMINO_ACIDS.forEach(aa => {
+          const valueEntry = aaValueMatrix[aa][groupName];
+          const countText = valueEntry.count;
+          const percentText = valueEntry.percent.toFixed(1);
+          
+          // Calculate color intensity based on percentage
+          const intensity = maxPercent > 0 ? (valueEntry.percent / maxPercent) : 0;
+          const bgColor = intensity > 0 
+            ? `rgba(33, 150, 243, ${0.1 + intensity * 0.6})` 
+            : 'transparent';
+          
+          html += `<td class="freq-cell" style="background-color: ${bgColor};" title="Count: ${countText}, Percent: ${percentText}%">${countText}<br/><small>${percentText}%</small></td>`;
+        });
+        
+        html += '</tr>';
+      });
+      
+      html += '</tbody>';
+      html += '</table>';
+      html += '</div>';
+      
+      contentDiv.innerHTML = html;
+      requestAnimationFrame(adjustAaPanelWidth);
+      
+      const aaBars = contentDiv.querySelectorAll('.aa-bar-single');
+      aaBars.forEach(bar => {
+        const groupName = bar.getAttribute('data-group');
+        const aa = bar.getAttribute('data-aa');
+        const countValueRaw = Number(bar.getAttribute('data-count'));
+        const percentValueRaw = Number(bar.getAttribute('data-percent'));
+        const countText = Number.isFinite(countValueRaw) ? countValueRaw : bar.getAttribute('data-count');
+        const percentText = Number.isFinite(percentValueRaw) ? percentValueRaw.toFixed(1) : bar.getAttribute('data-percent');
+        bar.addEventListener('mouseenter', event => {
+          const modeLine = aaDisplayMode === 'counts' ? '' : `<br/>Display (Percentage): ${percentText}%`;
+          showTooltip(`Group: ${groupName}<br/>AA: ${aa}<br/>Count: ${countText}<br/>Percent: ${percentText}%${modeLine}`, event);
+        });
+        bar.addEventListener('mousemove', positionTooltip);
+        bar.addEventListener('mouseleave', hideTooltip);
+      });
+    }
+    
+    window.addEventListener('resize', adjustAaPanelWidth);
+
+    // =========================================================================
+    // Initialize
+    // =========================================================================
+    updateDisplay();
+  </script>
+</body>
+</html>

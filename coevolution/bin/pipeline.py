@@ -386,7 +386,7 @@ def build_parser():
     gremlin_group = parser.add_argument_group("Coevolution Analysis Parameters")
     gremlin_group.add_argument("--gap-cutoff", type=float, default=0.5,
                                help="Gap filtering threshold (removes columns with >= this fraction of gaps)")
-    gremlin_group.add_argument("--eff-cutoff", type=float, default=0.8,
+    gremlin_group.add_argument('--eff-cutoff', type=float, default=0.9,
                                help="Sequence identity threshold for weighting")
     gremlin_group.add_argument("--lam-v", type=float, default=0.01,
                                help="L2 regularization strength for V (1-body terms)")
@@ -400,8 +400,8 @@ def build_parser():
                                help="Minimum sequence separation for contact predictions")
     gremlin_group.add_argument("--ref-name", type=str, default=None,
                                help="Header of reference sequence for position mapping (default: first sequence)")
-    gremlin_group.add_argument("--filter-on-ref", action="store_true", default=False,
-                               help="Filter MSA to only columns where reference sequence has no gap (reduces memory for large alignments)")
+    gremlin_group.add_argument("--filter-on-ref", action=argparse.BooleanOptionalAction, default=True,
+                               help="Filter MSA to only columns where reference sequence has no gap (enabled by default; reference defaults to the first sequence)")
 
     return parser
 

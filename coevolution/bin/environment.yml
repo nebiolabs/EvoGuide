@@ -1,4 +1,4 @@
-name: coevolution
+name: evoguide
 channels:
   - conda-forge
   - bioconda
@@ -11,5 +11,9 @@ dependencies:
   - biopython
   - biotite
   - zip
+  - fastapi
+  - uvicorn
+  - pydantic
+  - python-multipart
   - pip:
     - tensorflow-cpu==2.10.0
