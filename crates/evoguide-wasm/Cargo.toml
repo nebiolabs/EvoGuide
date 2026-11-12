@@ -1,0 +1,22 @@
+[package]
+name = "evoguide-wasm"
+description = "WebAssembly bindings for the EvoGuide browser app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# Multithreading via Web Workers + SharedArrayBuffer (needs nightly + build-std, see webapp/README.md).
+threads = ["dep:wasm-bindgen-rayon"]
+
+[dependencies]
+evoguide-core = { path = "../evoguide-core" }
+# Must match the wasm-bindgen CLI version used to generate the JS glue.
+wasm-bindgen = "=0.2.125"
+js-sys = "0.3"
+rayon = "1.10"
+wasm-bindgen-rayon = { version = "1.3", optional = true }

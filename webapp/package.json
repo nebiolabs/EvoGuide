@@ -1,0 +1,24 @@
+{
+  "name": "evoguide-webapp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "dev": "vite",
+    "build": "npm run build:wasm && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "bench": "node e2e/bench.mjs",
+    "test": "node --test e2e/engine.test.mjs",
+    "test:e2e": "node e2e/app.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "coi-serviceworker": "^0.1.7",
+    "d3-dist": "npm:d3@7.9.0",
+    "fflate": "^0.8.2",
+    "playwright-core": "^1.65.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

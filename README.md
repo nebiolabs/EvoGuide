@@ -57,7 +57,9 @@ and a `data/` subdirectory with analysis tables.
 - `examples/reports/`: pre-generated example dashboards and result files.
 - `data/groupsim/`: GroupSim research datasets.
 - `notebooks/`: research and results-reproduction notebooks.
-- `webapp/`: static GitHub Pages app for exploratory NumPy GREMLIN runs.
+- `webapp/`: static GitHub Pages app running both tools in the browser.
+- `crates/`: Rust analysis engine used by the web app (WebAssembly).
+- `docs/`: notes, including CLI behaviours worth revisiting.
 - `coevolution/` and `groupsim/`: legacy scripts and container workflows.
 
 Notebook data and script paths are relative to the repository root; run the
@@ -122,13 +124,16 @@ along with pre-generated HTML reports and result tables:
 Open the linked `navigation.html` files in a browser to explore the generated
 reports.
 
-## Browser-based GREMLIN
+## In the browser
 
-The static [web app](webapp/) runs an exploratory NumPy GREMLIN optimizer
-locally through Pyodide. See the [web app guide](webapp/README.md) for local
-preview and GitHub Pages deployment instructions. It is intentionally limited
-to small alignments and is not a replacement for the full coevolution
-pipeline.
+The [web app](webapp/) runs both tools — coevolution (GREMLIN, pairwise tables,
+structure distances) and GroupSim — locally in the browser, with the same
+options, the same interactive reports and the same `data/` files as the CLI.
+It uses a Rust/WebAssembly engine (`crates/`) with multithreading and an
+optional WebGPU path, and handles alignments up to roughly 1,000 modeled
+columns. See the [web app guide](webapp/README.md) for usage, development and
+GitHub Pages deployment, and [docs/cli-quirks.md](docs/cli-quirks.md) for CLI
+behaviours the port reproduces.
 
 ## Coevolution
 

@@ -592,7 +592,8 @@
        * Compile a group-builder filter expression into a callable.
        * Tokens like A119 / !Y41 are rewritten to _m('A',119) / !_m('Y',41),
        * then & → && and | → || so the result is valid JS passed to new Function.
-       * Returns a compiled {fn} object, or null on error.
+       * Returns {fn, positions} (positions = referenced reference residue
+       * numbers), or null on error.
        */
       const trimmed = filterStr.trim();
       if (!trimmed) return null;
@@ -606,7 +607,8 @@
         const fn = new Function('_m', `return !!(${js})`);
         // validate it compiles (will throw on syntax error)
         fn(() => false);
-        return { fn };
+        const positions = [...trimmed.matchAll(/\b[A-Za-z](\d+)\b/g)].map(m => Number(m[1]));
+        return { fn, positions };
       } catch (e) {
         return null;
       }
@@ -646,9 +648,9 @@
       }
 
       // Check all positions exist in reference
-      for (const c of filter.clauses) {
-        if (refPosToCol[c.pos] === undefined) {
-          showGroupError(`Reference position ${c.pos} not found. Max position: ${Math.max(...Object.keys(refPosToCol).map(Number))}`);
+      for (const pos of filter.positions) {
+        if (refPosToCol[pos] === undefined) {
+          showGroupError(`Reference position ${pos} not found. Max position: ${Math.max(...Object.keys(refPosToCol).map(Number))}`);
           return;
         }
       }

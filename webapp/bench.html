@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EvoGuide engine benchmark</title>
+    <script src="./coi-serviceworker.min.js"></script>
+    <style>
+      body { font: 14px/1.45 system-ui, sans-serif; margin: 24px; max-width: 900px; background: #fafaf7; color: #1d1d1b; }
+      fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 12px; }
+      label { margin-right: 14px; }
+      pre { background: #fff; border: 1px solid #ddd; padding: 10px; max-height: 420px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>EvoGuide engine benchmark</h1>
+    <p id="env"></p>
+    <fieldset>
+      <label>Alignment <input id="file" type="file" accept=".fa,.fasta,.aln,.txt"></label>
+      <label>Backend <select id="backend"><option value="cpu">CPU (WASM)</option><option value="gpu">WebGPU</option><option value="auto">Auto</option></select></label>
+      <label>Iterations <input id="iters" type="number" value="100" min="1" max="1000" style="width:5em"></label>
+      <label>Threads <input id="threads" type="number" min="1" max="64" style="width:4em" placeholder="auto"></label>
+      <button id="run">Run</button>
+    </fieldset>
+    <pre id="log"></pre>
+    <script type="module" src="./src/bench.ts"></script>
+  </body>
+</html>

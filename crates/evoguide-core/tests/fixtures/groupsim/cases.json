@@ -1,0 +1,58 @@
+{
+ "a": {
+  "groups": "groups2.csv",
+  "method": "mod",
+  "similarity_matrix": "default",
+  "group_gap_cutoff": 0.5,
+  "column_gap_cutoff": 0.3,
+  "include_gaps_in_scoring": false,
+  "cons_win_len": 3,
+  "lamb": 0.7,
+  "normalize": true,
+  "ref_seq_name": null,
+  "ref_positions_only": false,
+  "two_d": true
+ },
+ "b": {
+  "groups": "groups2.csv",
+  "method": "original",
+  "similarity_matrix": "blosum62",
+  "group_gap_cutoff": 0.5,
+  "column_gap_cutoff": 0.3,
+  "include_gaps_in_scoring": true,
+  "cons_win_len": 0,
+  "lamb": 0.7,
+  "normalize": false,
+  "ref_seq_name": null,
+  "ref_positions_only": false,
+  "two_d": false
+ },
+ "c": {
+  "groups": "groups3.tsv",
+  "method": "mod",
+  "similarity_matrix": "blosum62",
+  "group_gap_cutoff": 0.4,
+  "column_gap_cutoff": 0.2,
+  "include_gaps_in_scoring": false,
+  "cons_win_len": 2,
+  "lamb": 0.5,
+  "normalize": true,
+  "ref_seq_name": "AcCBM9-2 Sub2 CBM9-2 Row 10;",
+  "ref_positions_only": true,
+  "two_d": true
+ },
+ "d": {
+  "groups": "groups3.tsv",
+  "method": "original",
+  "similarity_matrix": "default",
+  "group_gap_cutoff": 0.5,
+  "column_gap_cutoff": 0.3,
+  "include_gaps_in_scoring": false,
+  "cons_win_len": 3,
+  "lamb": 0.7,
+  "normalize": false,
+  "ref_seq_name": null,
+  "ref_positions_only": false,
+  "two_d": false
+ }
+}

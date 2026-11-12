@@ -5,3 +5,9 @@
 __pycache__/
 
 .venv/
+# Rust / web build output
+/target/
+webapp/node_modules/
+webapp/dist/
+webapp/src/engine/pkg/
+webapp/e2e-out/

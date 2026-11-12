@@ -1,0 +1,133 @@
+// End-to-end check of the app in headless Chrome.
+// node e2e/app.mjs [--structure file.pdb] [--out dir] [--backend cpu|gpu|auto] [--url http://...] [--chrome path] [--chrome-args "..."]
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { unzipSync, strFromU8 } from "fflate";
+import { chromium } from "playwright-core";
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : dflt;
+};
+const root = fileURLToPath(new URL("..", import.meta.url));
+const out = arg("out", join(root, "e2e-out"));
+mkdirSync(out, { recursive: true });
+
+let server = null;
+let base = arg("url");
+if (!base) {
+  const { createServer } = await import("vite");
+  server = await createServer({ root, server: { port: 5198, strictPort: true }, logLevel: "warn" }).then((s) => s.listen());
+  base = "http://localhost:5198/";
+}
+const browser = await chromium.launch({
+  executablePath: arg("chrome", process.env.CHROME ?? "/usr/bin/google-chrome"),
+  headless: !process.argv.includes("--headed"),
+  args: arg("chrome-args", "--enable-unsafe-webgpu --ignore-gpu-blocklist").split(" "),
+});
+const failures = [];
+const check = (ok, what) => {
+  console.log(`${ok ? "✔" : "✘"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+try {
+  const context = await browser.newContext({ acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
+  context.on("response", (r) => { if (r.status() >= 400 && !r.url().endsWith("/favicon.ico")) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
+  await page.goto(base + (arg("query") ?? ""));
+  await page.waitForFunction(() => !document.getElementById("environment").textContent.startsWith("Checking"));
+  console.log(await page.textContent("#environment"));
+
+  // ------------------------------------------------------------- coevolution
+  await page.click("#coevo-demo");
+  await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
+  console.log("preflight:", (await page.textContent("#coevo-preflight")).trim());
+  await page.check("#generate-pairwise");
+  const structure = arg("structure");
+  if (structure) {
+    await page.setInputFiles("#coevo-structure", structure);
+    await page.waitForFunction(() => document.getElementById("coevo-structure-name").textContent !== "No structure");
+  }
+  await page.selectOption("#backend", arg("backend", "cpu"));
+  await page.click("#coevo-run");
+  await page.waitForFunction(() => !document.getElementById("results").hidden || document.getElementById("coevo-status").classList.contains("error"), null, { timeout: 600_000, polling: 500 });
+  check(!(await page.$eval("#coevo-status", (e) => e.classList.contains("error"))), `coevolution run: ${await page.textContent("#coevo-status")}`);
+  console.log("summary:", await page.textContent("#results-summary"));
+  console.log("timings:", JSON.stringify(await page.evaluate(() => window.__lastTimings)));
+  const notes = await page.textContent("#results-notes");
+  if (notes) console.log("notes:", notes);
+  const tabs = await page.$$eval(".report-tab", (b) => b.map((x) => x.textContent));
+  check(JSON.stringify(tabs) === JSON.stringify(["Coevolution", "Network", "Single Site", "Pairs", "GroupSim"]), `coevolution tabs ${tabs.join(", ")}`);
+
+  const frameFor = async (label) => {
+    await page.click(`.report-tab:text-is("${label}")`);
+    const handle = await page.waitForSelector(`.report-frame:not([hidden]) iframe[title="${label}"]`);
+    const frame = await handle.contentFrame();
+    await frame.waitForLoadState("load");
+    await page.waitForTimeout(800);
+    return frame;
+  };
+  let f = await frameFor("Coevolution");
+  check((await f.$$eval("#tableContainer tbody tr", (r) => r.length)) > 10, "Coevolution: contacts table rendered");
+  f = await frameFor("Network");
+  const nets = await f.evaluate(() => (typeof datasets !== "undefined" ? datasets.length : -1));
+  check(nets === (structure ? 2 : 1), `Network: ${nets} datasets loaded`);
+  f = await frameFor("Single Site");
+  const gd = await f.evaluate(() => {
+    const row = gremlinData.scores[3][gremlinData.alphabet.indexOf("A")];
+    return { n: gremlinData.positions.length, row: row.length, cell: row[10].length, v: row[10][2] };
+  });
+  check(gd.n > 200 && gd.row === gd.n && gd.cell === 20 && Number.isFinite(gd.v), `Single Site: lazy couplings ${JSON.stringify(gd)}`);
+  check((await f.$$eval("#resultsTable tbody tr, table tbody tr", (r) => r.length)) > 10, "Single Site: site table rendered");
+  f = await frameFor("Pairs");
+  check((await f.evaluate(() => appState.csvData.none.length)) > 1000, "Pairs: tables loaded");
+  f = await frameFor("GroupSim");
+  await f.fill("#groupFilterInput", "V59");
+  await f.evaluate(() => addGroup());
+  check((await f.evaluate(() => groups.length)) === 1, "GroupSim builder: group added (template fix)");
+
+  await page.check("#include-couplings");
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 600_000 }), page.click("#download-zip")]);
+  const zipPath = join(out, "coevo_report.zip");
+  await dl.saveAs(zipPath);
+  const files = unzipSync(new Uint8Array(await import("node:fs").then((fs) => fs.readFileSync(zipPath))));
+  const names = Object.keys(files).sort();
+  console.log("coevo zip:", names.join(", "));
+  for (const n of ["navigation.html", "coevo_dashboard.html", "network.html", "single_site_dashboard.html", "pairs_dashboard.html", "groupsim_builder.html", "data/alignment.fasta", "data/coevolution_contacts.csv", "data/gremlin_couplings.json", "data/pairs_pairs_all_nonref.csv"]) {
+    check(n in files, `zip contains ${n}`);
+  }
+  for (const [n, data] of Object.entries(files)) if (n.startsWith("data/")) writeFileSync(join(out, `coevo_${n.slice(5)}`), data);
+  const single = strFromU8(files["single_site_dashboard.html"]);
+  check(single.includes("const PRELOADED_GREMLIN_COUPLINGS = {\"positions\""), "zip single-site page embeds couplings like the CLI");
+
+  // ---------------------------------------------------------------- GroupSim
+  await page.click('.tool-tab[data-tool="groupsim"]');
+  await page.click("#gs-demo");
+  await page.waitForFunction(() => document.getElementById("gs-status").textContent === "Ready.", null, { timeout: 60_000, polling: 500 });
+  await page.click("#gs-run");
+  await page.waitForFunction(() => document.getElementById("results-title").textContent === "GroupSim reports" || document.getElementById("gs-status").classList.contains("error"), null, { timeout: 300_000, polling: 500 });
+  check(!(await page.$eval("#gs-status", (e) => e.classList.contains("error"))), `GroupSim run: ${await page.textContent("#gs-status")}`);
+  console.log("summary:", await page.textContent("#results-summary"));
+  f = await frameFor("1D Analysis");
+  check((await f.evaluate(() => allData.length)) > 100, "GroupSim 1D page rendered");
+  f = await frameFor("2D Analysis");
+  check((await f.evaluate(() => allData.length)) > 1000, "GroupSim 2D page rendered");
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#download-zip")]);
+  const zip2 = join(out, "groupsim_report.zip");
+  await dl2.saveAs(zip2);
+  const files2 = unzipSync(new Uint8Array(await import("node:fs").then((fs) => fs.readFileSync(zip2))));
+  console.log("groupsim zip:", Object.keys(files2).sort().join(", "));
+  for (const [n, data] of Object.entries(files2)) if (n.startsWith("data/")) writeFileSync(join(out, `groupsim_${n.slice(5)}`), data);
+
+  check(errors.length === 0, `no page errors${errors.length ? ":\n  " + errors.slice(0, 10).join("\n  ") : ""}`);
+} finally {
+  await browser.close();
+  if (server) await server.close();
+}
+console.log(failures.length ? `\n${failures.length} check(s) failed` : "\nall checks passed");
+process.exit(failures.length ? 1 : 0);

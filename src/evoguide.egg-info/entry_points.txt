@@ -1,0 +1,3 @@
+[console_scripts]
+evoguide-coevo = evoguide.coevo.pipeline:main
+evoguide-groupsim = evoguide.groupsim.pipeline:main

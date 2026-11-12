@@ -1,10 +1,23 @@
-name: Deploy browser app to GitHub Pages
+name: Build and deploy browser app to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
       - "webapp/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/evoguide/*/templates/**"
+      - "examples/alignments/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "webapp/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/evoguide/*/templates/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -14,24 +27,72 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Threaded WebAssembly needs std rebuilt with atomics (nightly + build-std).
+  EVOGUIDE_NIGHTLY: nightly-2026-11-01
+  # Must match the wasm-bindgen version pinned in crates/evoguide-wasm/Cargo.toml.
+  WASM_BINDGEN_VERSION: 0.2.125
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable + pinned nightly)
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain install "$EVOGUIDE_NIGHTLY" --profile minimal --component rust-src --target wasm32-unknown-unknown
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - name: Rust tests (golden fixtures + TensorFlow parity)
+        run: cargo test --release -p evoguide-core
+
+      - name: Install web dependencies
+        working-directory: webapp
+        run: npm ci
+
+      - name: Build WebAssembly and site
+        working-directory: webapp
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Engine tests through WebAssembly
+        working-directory: webapp
+        run: npm test
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: webapp/dist
+
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload static site
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: webapp
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

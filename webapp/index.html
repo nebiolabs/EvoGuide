@@ -4,28 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f2">
-    <meta name="description" content="Explore small protein alignments with browser-based NumPy GREMLIN.">
-    <title>EvoGuide | GREMLIN in your browser</title>
+    <meta name="description" content="EvoGuide coevolution (GREMLIN) and GroupSim analysis, running entirely in your browser.">
+    <title>EvoGuide | Alignment analysis in your browser</title>
+    <script src="./coi-serviceworker.min.js"></script>
     <link rel="stylesheet" href="./styles.css">
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./src/app/main.ts"></script>
   </head>
   <body>
-    <div id="loading-overlay" class="loading-overlay">
-      <div class="loading-spinner">
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="15.7 62.8"/>
-        </svg>
-      </div>
-      <div class="loading-text">
-        <span class="title">Loading Analysis Engine</span>
-        <span class="subtitle">Initializing Python & NumPy…</span>
-      </div>
-      <div class="loading-bar-container">
-        <div class="bar">
-          <div id="loading-bar-fill" class="fill" style="width: 0%"></div>
-        </div>
-      </div>
-    </div>
     <header class="topbar">
       <a class="wordmark" href="./" aria-label="EvoGuide home">
         <span class="mark" aria-hidden="true">E</span>
@@ -35,40 +20,62 @@
     </header>
 
     <main>
-      <section class="hero">
+      <section class="hero hero-compact">
         <p class="eyebrow"><span class="live-dot"></span> PRIVATE, IN-BROWSER ANALYSIS</p>
         <h1>Find the signal<br>between <em>sequences.</em></h1>
-        <p class="intro">Run a small-alignment GREMLIN analysis in your browser. Your FASTA stays on your device; NumPy and Python run locally through WebAssembly.</p>
-        <div class="hero-note">
-          <span aria-hidden="true">✳</span>
-          <p>Designed for short, exploratory runs. Large alignments need more memory and compute than a browser can reliably provide.</p>
-        </div>
+        <p class="intro">The EvoGuide coevolution and GroupSim pipelines, with the same options and interactive reports as the command-line tools. Files never leave your device.</p>
+        <p id="environment" class="env-line">Checking browser capabilities…</p>
       </section>
 
-      <section class="workspace" aria-label="GREMLIN analysis">
+      <nav class="tool-tabs" role="tablist" aria-label="Analysis">
+        <button class="tool-tab active" role="tab" aria-selected="true" data-tool="coevo">Coevolution <small>evoguide-coevo</small></button>
+        <button class="tool-tab" role="tab" aria-selected="false" data-tool="groupsim">GroupSim <small>evoguide-groupsim</small></button>
+      </nav>
+
+      <!-- ============================== Coevolution ============================== -->
+      <section id="tool-coevo" class="workspace" aria-label="Coevolution analysis">
         <div class="panel input-panel">
           <div class="section-heading">
             <div>
               <p class="step">01 / INPUT</p>
-              <h2>Your alignment</h2>
+              <h2>Alignment and structure</h2>
             </div>
-            <button id="load-demo" class="text-button" type="button">Load example <span aria-hidden="true">↗</span></button>
+            <button id="coevo-demo" class="text-button" type="button">Load 1XPB example <span aria-hidden="true">↗</span></button>
           </div>
 
-          <label class="file-picker" for="fasta-file">
+          <label class="file-picker" data-drop="coevo-fasta">
             <span class="file-icon" aria-hidden="true">↑</span>
-            <span><strong>Choose a FASTA file</strong><small>or drop it here · aligned sequences only</small></span>
-            <input id="fasta-file" type="file" accept=".fa,.fas,.fasta,.faa,.txt">
+            <span><strong>Choose an aligned FASTA file</strong><small>or drop it here · any size your memory allows</small></span>
+            <input id="coevo-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.txt">
           </label>
-          <p id="file-name" class="file-name">No file selected</p>
-
-          <label class="field-label" for="fasta-text">Or paste FASTA sequence</label>
-          <textarea id="fasta-text" spellcheck="false" placeholder=">sequence_1&#10;MKT...&#10;>sequence_2&#10;MRT..."></textarea>
+          <p id="coevo-file" class="file-name">No file selected</p>
+          <details class="paste">
+            <summary>Paste a small alignment instead</summary>
+            <textarea id="coevo-paste" spellcheck="false" placeholder=">sequence_1&#10;MKT...&#10;>sequence_2&#10;MRT..."></textarea>
+          </details>
           <div class="field-row">
-            <label class="field-label" for="reference">Reference sequence</label>
-            <select id="reference" disabled><option>Load an alignment first</option></select>
+            <label class="field-label" for="coevo-ref">Reference sequence <small>--ref-name</small></label>
+            <select id="coevo-ref" disabled><option>Load an alignment first</option></select>
           </div>
-          <p id="alignment-info" class="hint">Protein sequences must have equal aligned lengths. Unrecognized characters are treated as gaps.</p>
+          <p id="coevo-info" class="hint">Unrecognized characters are treated as gaps.</p>
+
+          <p class="field-label sub-heading">Structure (optional) <small>--structure</small></p>
+          <label class="file-picker compact" data-drop="coevo-structure">
+            <span class="file-icon" aria-hidden="true">⬡</span>
+            <span><strong>PDB or mmCIF file</strong><small>adds residue distances to the network view</small></span>
+            <input id="coevo-structure" type="file" accept=".pdb,.cif,.ent,.mmcif">
+          </label>
+          <p id="coevo-structure-name" class="file-name">No structure</p>
+          <div class="settings-grid">
+            <label class="setting">
+              <span>Chain <small>--structure-chain (blank = all chains)</small></span>
+              <input id="coevo-chain" type="text" value="A" maxlength="4">
+            </label>
+            <label class="setting">
+              <span>Structure min. separation <small>--structure-min-sep</small></span>
+              <input id="coevo-structure-min-sep" type="number" min="0" step="1" value="0">
+            </label>
+          </div>
         </div>
 
         <div class="panel settings-panel">
@@ -77,79 +84,141 @@
               <p class="step">02 / PARAMETERS</p>
               <h2>Fit GREMLIN</h2>
             </div>
-            <span class="runtime-badge"><span aria-hidden="true">◉</span> Pyodide + NumPy</span>
+            <span id="coevo-engine" class="runtime-badge"><span aria-hidden="true">◉</span> Rust · WebAssembly</span>
           </div>
-
           <div class="settings-grid">
-            <label class="setting">
-              <span>Gap cutoff <small>filter columns at or above</small></span>
-              <input id="gap-cutoff" type="number" min="0.05" max="0.95" step="0.05" value="0.5">
-            </label>
-            <label class="setting">
-              <span>Sequence identity <small>weighting threshold</small></span>
-              <input id="eff-cutoff" type="number" min="0.5" max="1" step="0.05" value="0.9">
-            </label>
-            <label class="setting">
-              <span>Iterations <small>more iterations take longer</small></span>
-              <input id="iterations" type="number" min="1" max="200" step="1" value="20">
-            </label>
-            <label class="setting">
-              <span>Learning rate <small>Adam optimizer</small></span>
-              <input id="learning-rate" type="number" min="0.01" max="2" step="0.05" value="1">
-            </label>
-            <label class="setting">
-              <span>λ single-site <small>V regularization</small></span>
-              <input id="lam-v" type="number" min="0" max="1" step="0.005" value="0.01">
-            </label>
-            <label class="setting">
-              <span>λ pairwise <small>W regularization</small></span>
-              <input id="lam-w" type="number" min="0" max="1" step="0.005" value="0.01">
-            </label>
-            <label class="setting">
-              <span>Minimum separation <small>alignment positions</small></span>
-              <input id="min-sep" type="number" min="0" max="500" step="1" value="0">
-            </label>
-            <label class="toggle-setting">
-              <span><strong>Keep reference residues</strong><small>exclude reference gaps</small></span>
-              <input id="filter-reference" type="checkbox" checked>
-            </label>
+            <label class="setting"><span>Gap cutoff <small>--gap-cutoff · drop columns ≥ this gap fraction (≤ 0.9)</small></span>
+              <input id="gap-cutoff" type="number" min="0.01" max="0.9" step="0.05" value="0.5"></label>
+            <label class="setting"><span>Sequence identity <small>--eff-cutoff · weighting threshold</small></span>
+              <input id="eff-cutoff" type="number" min="0.01" max="1" step="0.05" value="0.9"></label>
+            <label class="setting"><span>Iterations <small>--opt-iter</small></span>
+              <input id="iterations" type="number" min="1" max="5000" step="1" value="100"></label>
+            <label class="setting"><span>Learning rate <small>--opt-rate · Adam</small></span>
+              <input id="learning-rate" type="number" min="0.001" max="10" step="0.1" value="1"></label>
+            <label class="setting"><span>λ single-site <small>--lam-v</small></span>
+              <input id="lam-v" type="number" min="0" max="10" step="0.005" value="0.01"></label>
+            <label class="setting"><span>λ pairwise <small>--lam-w</small></span>
+              <input id="lam-w" type="number" min="0" max="10" step="0.005" value="0.01"></label>
+            <label class="setting"><span>Minimum separation <small>--min-sep · alignment columns</small></span>
+              <input id="min-sep" type="number" min="0" step="1" value="0"></label>
+            <label class="setting"><span>Compute on <small>auto times CPU vs GPU</small></span>
+              <select id="backend" class="wide"><option value="auto">Auto</option><option value="cpu">CPU (WebAssembly)</option><option value="gpu">GPU (WebGPU)</option></select></label>
+            <label class="toggle-setting"><span><strong>Filter on reference</strong><small>--filter-on-ref · keep reference residue columns</small></span>
+              <input id="filter-on-ref" type="checkbox" checked></label>
+            <label class="toggle-setting"><span><strong>Pairwise tables</strong><small>--generate-pairwise · adds the Pairs report</small></span>
+              <input id="generate-pairwise" type="checkbox"></label>
           </div>
-
-          <div class="capacity-note">
-            <span aria-hidden="true">↗</span>
-            <p>Browser limit: 96 modeled columns and 1,000 sequences, plus a compute budget based on sequence count, alignment width, and iterations. Dense pairwise parameters make runtime grow quickly.</p>
-          </div>
+          <div id="coevo-preflight" class="capacity-note" hidden></div>
           <div class="actions">
-            <button id="run-analysis" class="primary-button" type="button" disabled><span>Run analysis</span><span aria-hidden="true">→</span></button>
-            <button id="cancel-analysis" class="cancel-button" type="button" hidden>Stop</button>
+            <button id="coevo-run" class="primary-button" type="button" disabled><span>Run coevolution analysis</span><span aria-hidden="true">→</span></button>
+            <button id="coevo-cancel" class="cancel-button" type="button" hidden>Stop</button>
           </div>
-          <div id="status" class="status" role="status" aria-live="polite">Load or paste an alignment to begin.</div>
-          <div class="progress-track" aria-hidden="true"><div id="progress-bar"></div></div>
+          <div id="coevo-status" class="status" role="status" aria-live="polite">Load an alignment to begin.</div>
+          <div class="progress-track" aria-hidden="true"><div id="coevo-progress" class="progress-bar"></div></div>
         </div>
       </section>
 
+      <!-- ================================ GroupSim ================================ -->
+      <section id="tool-groupsim" class="workspace" aria-label="GroupSim analysis" hidden>
+        <div class="panel input-panel">
+          <div class="section-heading">
+            <div>
+              <p class="step">01 / INPUT</p>
+              <h2>Alignment and groups</h2>
+            </div>
+            <button id="gs-demo" class="text-button" type="button">Load CBM9 example <span aria-hidden="true">↗</span></button>
+          </div>
+          <label class="file-picker" data-drop="gs-fasta">
+            <span class="file-icon" aria-hidden="true">↑</span>
+            <span><strong>Choose an aligned FASTA file</strong><small>or drop it here</small></span>
+            <input id="gs-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.txt">
+          </label>
+          <p id="gs-file" class="file-name">No file selected</p>
+          <div class="field-row">
+            <label class="field-label" for="gs-ref">Reference sequence <small>--ref-name</small></label>
+            <select id="gs-ref" disabled><option>Load an alignment first</option></select>
+          </div>
+          <p id="gs-info" class="hint"></p>
+
+          <p class="field-label sub-heading">Groups <small>at least two · members are full FASTA headers</small></p>
+          <label class="file-picker compact" data-drop="gs-groups-file">
+            <span class="file-icon" aria-hidden="true">▦</span>
+            <span><strong>Groups file</strong><small>.xlsx, .csv, .tsv or .txt · one column per group, names in row 1</small></span>
+            <input id="gs-groups-file" type="file" accept=".xlsx,.csv,.tsv,.txt">
+          </label>
+          <p id="gs-groups-name" class="file-name">Or define groups below</p>
+          <div id="gs-groups" class="groups"></div>
+          <div class="group-actions">
+            <button id="gs-add-group" class="text-button" type="button">+ Add group</button>
+            <span class="hint">Tip: type part of a header and press <kbd>Enter</kbd> in “Add matching” to add every matching sequence.</span>
+          </div>
+        </div>
+
+        <div class="panel settings-panel">
+          <div class="section-heading">
+            <div>
+              <p class="step">02 / PARAMETERS</p>
+              <h2>Score functional divergence</h2>
+            </div>
+            <span class="runtime-badge"><span aria-hidden="true">◉</span> Rust · WebAssembly</span>
+          </div>
+          <div class="settings-grid">
+            <label class="setting"><span>Scoring method <small>scoring_method</small></span>
+              <select id="gs-method" class="wide"><option value="mod">Modified (default)</option><option value="original">Original (Capra &amp; Singh)</option></select></label>
+            <label class="setting"><span>Similarity matrix <small>--similarity-matrix</small></span>
+              <select id="gs-matrix" class="wide"><option value="default">Identity (default)</option><option value="blosum62">BLOSUM62</option></select></label>
+            <label class="setting"><span>Group gap cutoff <small>--group-gap-cutoff</small></span>
+              <input id="gs-group-gap" type="number" min="0" max="1" step="0.05" value="0.5"></label>
+            <label class="setting"><span>Column gap cutoff <small>--column-gap-cutoff</small></span>
+              <input id="gs-column-gap" type="number" min="0" max="1" step="0.05" value="0.3"></label>
+            <label class="setting"><span>Conservation window <small>--cons-win-len · 0 disables</small></span>
+              <input id="gs-window" type="number" min="0" step="1" value="3"></label>
+            <label class="setting"><span>Lambda <small>--lamb · score vs window weight</small></span>
+              <input id="gs-lamb" type="number" min="0" max="1" step="0.05" value="0.7"></label>
+            <label class="toggle-setting"><span><strong>Normalize scores</strong><small>off = --no-normalize</small></span>
+              <input id="gs-normalize" type="checkbox" checked></label>
+            <label class="toggle-setting"><span><strong>Reference positions only</strong><small>--ref-positions-only</small></span>
+              <input id="gs-ref-only" type="checkbox"></label>
+            <label class="toggle-setting"><span><strong>Skip 2D analysis</strong><small>--skip-2d · 2D output grows with columns²</small></span>
+              <input id="gs-skip-2d" type="checkbox"></label>
+            <label class="toggle-setting"><span><strong>Score gaps</strong><small>include_gaps_in_scoring · not settable in the CLI</small></span>
+              <input id="gs-include-gaps" type="checkbox"></label>
+          </div>
+          <div class="actions">
+            <button id="gs-run" class="primary-button" type="button" disabled><span>Run GroupSim analysis</span><span aria-hidden="true">→</span></button>
+            <button id="gs-cancel" class="cancel-button" type="button" hidden>Stop</button>
+          </div>
+          <div id="gs-status" class="status" role="status" aria-live="polite">Load an alignment and define at least two groups.</div>
+          <div class="progress-track" aria-hidden="true"><div id="gs-progress" class="progress-bar"></div></div>
+        </div>
+      </section>
+
+      <!-- ================================= Results ================================= -->
       <section id="results" class="results panel" hidden>
         <div class="results-heading">
           <div>
             <p class="step">03 / RESULTS</p>
-            <h2>Top residue pairs</h2>
-            <p id="result-summary" class="hint"></p>
+            <h2 id="results-title">Reports</h2>
+            <p id="results-summary" class="hint"></p>
           </div>
-          <button id="download-csv" class="download-button" type="button">Download CSV <span aria-hidden="true">↓</span></button>
+          <div class="downloads">
+            <label id="couplings-option" class="inline-check" hidden><input id="include-couplings" type="checkbox"> include coupling scores <small id="couplings-size"></small></label>
+            <button id="download-zip" class="download-button" type="button">Download report (.zip) <span aria-hidden="true">↓</span></button>
+            <details class="file-menu">
+              <summary class="download-button">Data files <span aria-hidden="true">▾</span></summary>
+              <div id="data-files"></div>
+            </details>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Rank</th><th>MSA position 1</th><th>MSA position 2</th><th>Reference 1</th><th>Reference 2</th><th class="numeric">GREMLIN z-score</th></tr></thead>
-            <tbody id="results-body"></tbody>
-          </table>
-        </div>
-        <p id="result-count" class="hint"></p>
+        <ul id="results-notes" class="notes"></ul>
+        <div id="report-tabs" class="report-tabs" role="tablist"></div>
+        <div id="report-frames" class="report-frames"></div>
       </section>
     </main>
 
     <footer>
       <p>Analysis runs locally in your browser. No alignment data is uploaded.</p>
-      <p>Exploratory browser implementation · not a replacement for full GREMLIN workflows</p>
+      <p>Same algorithms as the EvoGuide command-line tools · <a href="https://github.com/nebiolabs/EvoGuide/blob/main/docs/cli-quirks.md">known CLI behaviours</a></p>
     </footer>
   </body>
 </html>
