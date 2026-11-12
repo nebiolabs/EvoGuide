@@ -44,6 +44,7 @@ try {
   console.log(await page.textContent("#environment"));
 
   // ------------------------------------------------------------- coevolution
+  check((await page.isVisible("#tool-coevo")) && !(await page.isVisible("#tool-groupsim")), "tool tabs: Coevolution form shown alone at start");
   await page.click("#coevo-demo");
   await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
   console.log("preflight:", (await page.textContent("#coevo-preflight")).trim());
@@ -64,6 +65,23 @@ try {
   const tabs = await page.$$eval(".report-tab", (b) => b.map((x) => x.textContent));
   check(JSON.stringify(tabs) === JSON.stringify(["Coevolution", "Network", "Single Site", "Pairs", "GroupSim"]), `coevolution tabs ${tabs.join(", ")}`);
 
+  // Maximize: the panel covers the viewport and the active report fills it;
+  // Esc restores it, and the report iframe is not reloaded.
+  const checkMaximize = async (tool) => {
+    const before = await page.$eval(".report-frame:not([hidden]) iframe", (i) => { i.dataset.mark = "1"; return i.getBoundingClientRect().height; });
+    await page.click("#maximize-results");
+    await page.waitForTimeout(300);
+    const vp = page.viewportSize();
+    const box = await page.$eval("#results", (e) => e.getBoundingClientRect().toJSON());
+    const ih = await page.$eval(".report-frame:not([hidden]) iframe", (i) => i.getBoundingClientRect().height);
+    await page.screenshot({ path: join(out, `${tool}_maximized.png`) });
+    check(box.x === 0 && box.y === 0 && box.width === vp.width && box.height === vp.height && ih > vp.height - 200,
+      `${tool}: maximized fills the window (panel ${box.width}×${box.height}, report ${Math.round(ih)} px, was ${Math.round(before)} px)`);
+    await page.keyboard.press("Escape");
+    const restored = await page.$eval("#results", (e) => !e.classList.contains("maximized"));
+    const kept = await page.$eval(".report-frame:not([hidden]) iframe", (i) => i.dataset.mark === "1");
+    check(restored && kept, `${tool}: Esc restores, report not reloaded`);
+  };
   const frameFor = async (label) => {
     await page.click(`.report-tab:text-is("${label}")`);
     const handle = await page.waitForSelector(`.report-frame:not([hidden]) iframe[title="${label}"]`);
@@ -74,6 +92,7 @@ try {
   };
   let f = await frameFor("Coevolution");
   check((await f.$$eval("#tableContainer tbody tr", (r) => r.length)) > 10, "Coevolution: contacts table rendered");
+  await checkMaximize("coevo");
   f = await frameFor("Network");
   const nets = await f.evaluate(() => (typeof datasets !== "undefined" ? datasets.length : -1));
   check(nets === (structure ? 2 : 1), `Network: ${nets} datasets loaded`);
@@ -107,6 +126,7 @@ try {
 
   // ---------------------------------------------------------------- GroupSim
   await page.click('.tool-tab[data-tool="groupsim"]');
+  check(!(await page.isVisible("#tool-coevo")) && (await page.isVisible("#tool-groupsim")), "tool tabs: GroupSim tab shows only the GroupSim form");
   await page.click("#gs-demo");
   await page.waitForFunction(() => document.getElementById("gs-status").textContent === "Ready.", null, { timeout: 60_000, polling: 500 });
   await page.click("#gs-run");
@@ -115,8 +135,10 @@ try {
   console.log("summary:", await page.textContent("#results-summary"));
   f = await frameFor("1D Analysis");
   check((await f.evaluate(() => allData.length)) > 100, "GroupSim 1D page rendered");
+  check(!(await page.isVisible("#couplings-option")), "GroupSim results: coupling-scores option hidden");
   f = await frameFor("2D Analysis");
   check((await f.evaluate(() => allData.length)) > 1000, "GroupSim 2D page rendered");
+  await checkMaximize("groupsim");
   const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#download-zip")]);
   const zip2 = join(out, "groupsim_report.zip");
   await dl2.saveAs(zip2);

@@ -528,4 +528,22 @@ function showResults(title: string, summaryHtml: string, notes: string[], report
   $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function setMaximized(on: boolean) {
+  const results = $("results");
+  const btn = $("maximize-results");
+  results.classList.toggle("maximized", on);
+  document.documentElement.classList.toggle("report-maximized", on);
+  btn.setAttribute("aria-pressed", String(on));
+  const label = on ? "Restore reports (Esc)" : "Maximize reports (Esc to restore)";
+  btn.title = label;
+  btn.setAttribute("aria-label", label.replace(/ \(.*\)$/, ""));
+  if (!on) results.scrollIntoView({ block: "start" });
+}
+$("maximize-results").addEventListener("click", () => setMaximized(!$("results").classList.contains("maximized")));
+// Esc pressed in this page. Keys pressed inside a report iframe stay with the
+// report, whose own dialogs use Esc.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("results").classList.contains("maximized")) setMaximized(false);
+});
+
 describeEnvironment();

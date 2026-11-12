@@ -37,6 +37,9 @@ file or in the editor:
 
 Reports: 1D Analysis and 2D Analysis (unless *Skip 2D* is set).
 
+The **maximize** button (top right of the results) expands the reports to the
+whole window. Press it again, or Esc, to restore.
+
 ### Downloads
 
 - **Download report (.zip):** the same folder layout the CLI writes,

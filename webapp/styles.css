@@ -15,6 +15,9 @@
 }
 
 * { box-sizing: border-box; }
+/* Author display rules (e.g. .workspace { display: grid }) would otherwise
+   override the hidden attribute that the tool tabs and results rely on. */
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -195,6 +198,19 @@ kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 9
 .report-frames { margin-top: 10px; }
 .report-frame iframe { display: block; width: 100%; height: 85vh; min-height: 560px; border: 1px solid var(--line); border-radius: 9px; background: white; }
 #results { margin-bottom: 20px; }
+.icon-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: white; color: #536159; }
+.icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button .icon-restore, .results.maximized .icon-button .icon-maximize { display: none; }
+.results.maximized .icon-button .icon-restore { display: block; }
+/* Maximized: the results panel covers the window and the active report fills
+   the space below the heading. Only CSS changes, so iframes keep their state. */
+#results.maximized:not([hidden]) { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; margin: 0; padding: 10px 16px 12px; border: 0; border-radius: 0; box-shadow: none; }
+.results.maximized .results-heading { margin-bottom: 8px; }
+.results.maximized .step { display: none; }
+.results.maximized .report-frames { flex: 1; min-height: 0; margin-top: 8px; }
+.results.maximized .report-frame { height: 100%; }
+.results.maximized .report-frame iframe { height: 100%; min-height: 0; }
+html.report-maximized, html.report-maximized body { overflow: hidden; }
 footer a { color: var(--green); }
 @media (max-width: 520px) {
   .group-head { grid-template-columns: 1fr auto; }
