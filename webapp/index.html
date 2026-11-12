@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f2">
+    <meta name="description" content="Explore small protein alignments with browser-based NumPy GREMLIN.">
+    <title>EvoGuide | GREMLIN in your browser</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loading-spinner">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="15.7 62.8"/>
+        </svg>
+      </div>
+      <div class="loading-text">
+        <span class="title">Loading Analysis Engine</span>
+        <span class="subtitle">Initializing Python & NumPy…</span>
+      </div>
+      <div class="loading-bar-container">
+        <div class="bar">
+          <div id="loading-bar-fill" class="fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="EvoGuide home">
+        <span class="mark" aria-hidden="true">E</span>
+        <span>EvoGuide</span>
+      </a>
+      <a class="repo-link" href="https://github.com/nebiolabs/EvoGuide">Project repository <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow"><span class="live-dot"></span> PRIVATE, IN-BROWSER ANALYSIS</p>
+        <h1>Find the signal<br>between <em>sequences.</em></h1>
+        <p class="intro">Run a small-alignment GREMLIN analysis in your browser. Your FASTA stays on your device; NumPy and Python run locally through WebAssembly.</p>
+        <div class="hero-note">
+          <span aria-hidden="true">✳</span>
+          <p>Designed for short, exploratory runs. Large alignments need more memory and compute than a browser can reliably provide.</p>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="GREMLIN analysis">
+        <div class="panel input-panel">
+          <div class="section-heading">
+            <div>
+              <p class="step">01 / INPUT</p>
+              <h2>Your alignment</h2>
+            </div>
+            <button id="load-demo" class="text-button" type="button">Load example <span aria-hidden="true">↗</span></button>
+          </div>
+
+          <label class="file-picker" for="fasta-file">
+            <span class="file-icon" aria-hidden="true">↑</span>
+            <span><strong>Choose a FASTA file</strong><small>or drop it here · aligned sequences only</small></span>
+            <input id="fasta-file" type="file" accept=".fa,.fas,.fasta,.faa,.txt">
+          </label>
+          <p id="file-name" class="file-name">No file selected</p>
+
+          <label class="field-label" for="fasta-text">Or paste FASTA sequence</label>
+          <textarea id="fasta-text" spellcheck="false" placeholder=">sequence_1&#10;MKT...&#10;>sequence_2&#10;MRT..."></textarea>
+          <div class="field-row">
+            <label class="field-label" for="reference">Reference sequence</label>
+            <select id="reference" disabled><option>Load an alignment first</option></select>
+          </div>
+          <p id="alignment-info" class="hint">Protein sequences must have equal aligned lengths. Unrecognized characters are treated as gaps.</p>
+        </div>
+
+        <div class="panel settings-panel">
+          <div class="section-heading">
+            <div>
+              <p class="step">02 / PARAMETERS</p>
+              <h2>Fit GREMLIN</h2>
+            </div>
+            <span class="runtime-badge"><span aria-hidden="true">◉</span> Pyodide + NumPy</span>
+          </div>
+
+          <div class="settings-grid">
+            <label class="setting">
+              <span>Gap cutoff <small>filter columns at or above</small></span>
+              <input id="gap-cutoff" type="number" min="0.05" max="0.95" step="0.05" value="0.5">
+            </label>
+            <label class="setting">
+              <span>Sequence identity <small>weighting threshold</small></span>
+              <input id="eff-cutoff" type="number" min="0.5" max="1" step="0.05" value="0.9">
+            </label>
+            <label class="setting">
+              <span>Iterations <small>more iterations take longer</small></span>
+              <input id="iterations" type="number" min="1" max="200" step="1" value="20">
+            </label>
+            <label class="setting">
+              <span>Learning rate <small>Adam optimizer</small></span>
+              <input id="learning-rate" type="number" min="0.01" max="2" step="0.05" value="1">
+            </label>
+            <label class="setting">
+              <span>λ single-site <small>V regularization</small></span>
+              <input id="lam-v" type="number" min="0" max="1" step="0.005" value="0.01">
+            </label>
+            <label class="setting">
+              <span>λ pairwise <small>W regularization</small></span>
+              <input id="lam-w" type="number" min="0" max="1" step="0.005" value="0.01">
+            </label>
+            <label class="setting">
+              <span>Minimum separation <small>alignment positions</small></span>
+              <input id="min-sep" type="number" min="0" max="500" step="1" value="0">
+            </label>
+            <label class="toggle-setting">
+              <span><strong>Keep reference residues</strong><small>exclude reference gaps</small></span>
+              <input id="filter-reference" type="checkbox" checked>
+            </label>
+          </div>
+
+          <div class="capacity-note">
+            <span aria-hidden="true">↗</span>
+            <p>Browser limit: 96 modeled columns and 1,000 sequences, plus a compute budget based on sequence count, alignment width, and iterations. Dense pairwise parameters make runtime grow quickly.</p>
+          </div>
+          <div class="actions">
+            <button id="run-analysis" class="primary-button" type="button" disabled><span>Run analysis</span><span aria-hidden="true">→</span></button>
+            <button id="cancel-analysis" class="cancel-button" type="button" hidden>Stop</button>
+          </div>
+          <div id="status" class="status" role="status" aria-live="polite">Load or paste an alignment to begin.</div>
+          <div class="progress-track" aria-hidden="true"><div id="progress-bar"></div></div>
+        </div>
+      </section>
+
+      <section id="results" class="results panel" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="step">03 / RESULTS</p>
+            <h2>Top residue pairs</h2>
+            <p id="result-summary" class="hint"></p>
+          </div>
+          <button id="download-csv" class="download-button" type="button">Download CSV <span aria-hidden="true">↓</span></button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rank</th><th>MSA position 1</th><th>MSA position 2</th><th>Reference 1</th><th>Reference 2</th><th class="numeric">GREMLIN z-score</th></tr></thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+        <p id="result-count" class="hint"></p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Analysis runs locally in your browser. No alignment data is uploaded.</p>
+      <p>Exploratory browser implementation · not a replacement for full GREMLIN workflows</p>
+    </footer>
+  </body>
+</html>
