@@ -1,0 +1,22 @@
+name: evoguide
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - pip
+  - numpy<2
+  - pandas
+  - scipy<1.15
+  - biopython
+  - biotite
+  - openpyxl
+  - zip
+  - fastapi
+  - uvicorn
+  - pydantic
+  - python-multipart
+  - pip:
+      # GREMLIN's TensorFlow pin is available for Linux through this environment.
+      - tensorflow-cpu==2.10.0 ; platform_system == "Linux"
+      - tensorflow-cpu ; platform_system != "Linux"

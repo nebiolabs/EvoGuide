@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coevolution Dashboard</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background-color: #f5f5f5; font-size: 16px; }
+    .tab-container { display: flex; background-color: #333; }
+    .tab-button { padding: 8px 14px; color: white; background: inherit; cursor: pointer; font-size: 18px; }
+    .tab-button:hover { background-color: #555; }
+    .tab-button.active { background-color: #000; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    iframe { width: 100%; height: calc(100vh - 45px); border: none; background: white; }
+  </style>
+</head>
+<body>
+  <div class="tab-container">
+    {{TAB_BUTTONS}}
+  </div>
+  {{TAB_CONTENTS}}
+  <script>
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabPanels = document.querySelectorAll('.tab-content');
+
+    function activateTab(targetId) {
+      tabPanels.forEach(panel => {
+        const isActive = panel.id === targetId;
+        const iframe = panel.querySelector('iframe');
+        
+        if (isActive) {
+          if (iframe && !iframe.src && panel.dataset.src) {
+            iframe.src = panel.dataset.src;
+          }
+          panel.classList.add('active');
+        } else {
+          panel.classList.remove('active');
+        }
+      });
+      
+      tabButtons.forEach(button => {
+        button.classList.toggle('active', button.dataset.tab === targetId);
+      });
+    }
+
+    tabButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const targetId = button.dataset.tab;
+        if (targetId) {
+          activateTab(targetId);
+        }
+      });
+    });
+
+    if (tabButtons.length) {
+      activateTab(tabButtons[0].dataset.tab);
+    }
+  </script>
+</body>
+</html>

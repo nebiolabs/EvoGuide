@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evoguide"
+version = "0.1.0"
+description = "Evolutionary sequence analysis toolkit: coevolution (GREMLIN) and functional divergence (GroupSim) dashboards"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+keywords = ["bioinformatics", "coevolution", "groupsim", "MSA", "protein"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+
+dependencies = [
+    "numpy<2",
+    "pandas",
+    "scipy<1.15",
+    "biopython",
+    "biotite",
+    "openpyxl",
+    "tensorflow-cpu==2.10.0; platform_system == 'Linux'",
+    "tensorflow-cpu; platform_system != 'Linux'",
+]
+
+[project.scripts]
+evoguide-coevo    = "evoguide.coevo.pipeline:main"
+evoguide-groupsim = "evoguide.groupsim.pipeline:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"evoguide.coevo"    = ["templates/*.html"]
+"evoguide.groupsim" = ["templates/*.html"]

@@ -1,0 +1,1436 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Coevolution Analysis Dashboard</title>
+  <style>
+    /*   General Page Styling   */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+      margin: 0;
+      padding: 15px;
+      background-color: #f5f5f5;
+      color: #333;
+      font-size: 14px;
+    }
+    
+    /*   Main Title   */
+    h1 {
+      color: #2c3e50;
+      text-align: left;
+      margin-bottom: 10px;
+      font-weight: 300;
+      font-size: 2em;
+    }
+    
+/*   Table Styling   */
+    table {
+      border-collapse: collapse;
+      margin-top: 6px;
+      background: white;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      font-size: 16px;
+      width: 100%;
+    }
+
+    th, td {
+      border: 1px solid #e0e0e0;
+      padding: 6px 8px;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    /* Sticky header row (first row in thead) */
+    thead tr:nth-child(1) th {
+      background-color: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 15px;
+      position: sticky;
+      top: 0;
+      z-index: 12;
+    }
+
+    /* Sticky filter row (second row in thead) */
+    thead tr:nth-child(2) th {
+      background-color: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 14px;
+      position: sticky;
+      top: 50px;  /* Adjust based on header row height */
+      z-index: 11;
+    }
+    
+    /* Default th styling for other cases */
+    th {
+      background-color: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      font-size: 11px;
+    }
+     
+    /*   Table Row Interactivity   */
+    tbody tr { 
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    
+    tbody tr:hover {
+      background-color: #f0f8ff;
+    }
+    
+    tbody tr.row-selected { 
+      background-color: #e6f3ff;
+      box-shadow: 0 2px 8px rgba(70, 130, 180, 0.3);
+    }
+    
+    tbody tr:focus { 
+      outline: 2px solid #4c9aff; 
+      outline-offset: -2px; 
+    }
+    
+    /*   Layout Containers   */
+    .main-content {
+      display: flex;
+      gap: 15px;
+      align-items: flex-start;
+    }
+    
+    #tableContainer {
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    
+    .analysis-panel {
+      display: flex;
+      gap: 15px;
+      position: sticky;
+      top: 20px;
+      align-self: flex-start;
+    }
+    
+    /*   Matrix and Frequency Panels   */
+    #matrixContainer {
+      background-color: white;
+      border: 1px solid #ddd;
+      padding: 8px;
+      border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      width: auto;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    #frequencyContainer {
+      background-color: white;
+      border: 1px solid #ddd;
+      padding: 4px;
+      border-radius: 3px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      width: 260px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 20px;
+      overflow: visible;
+    }
+
+    /* Special tooltip styling for frequency container to keep it within bounds */
+    #frequencyContainer .help-tooltip {
+      left: auto;
+      right: 0;
+      transform: none;
+      width: 240px;
+    }
+
+    #matrixContainer h4, #frequencyContainer h4 {
+      margin: 0 0 8px 0;
+      color: #2c3e50;
+      font-weight: 600;
+      font-size: 1.1em;
+    }
+    
+    /*   Matrix Controls (coloring, threshold, colorblind toggle)   */
+    .matrix-controls {
+      margin-bottom: 12px;
+      padding: 8px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .matrix-controls select {
+      margin-left: 6px;
+      padding: 4px 8px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    
+    .colorblind-toggle {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    
+    /*   Pairwise Matrix Table   */
+    .matrix-table {
+      font-size: 16px;
+      border-collapse: collapse;
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 0;
+      display: inline-table;
+    }
+
+    .matrix-table th, .matrix-table td {
+      width: 28px;
+      height: 28px;
+      text-align: center;
+      vertical-align: middle;
+      border: 1px solid #ddd;
+      padding: 2px;
+      font-size: 14px;
+    }
+    
+    .matrix-table th {
+      background-color: #495057;
+      color: white;
+      font-weight: 600;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .matrix-table th.wildtype-label {
+      font-size: 15px;
+      font-weight: 900;
+      font-style: italic;
+      color: #1c9099;
+      background-color: #e8f4f8;
+    }
+
+    .matrix-table thead tr th {
+      background-color: #495057;
+      color: white;
+      font-weight: 600;
+      font-size: 13px;
+      font-family: inherit;
+      position: static;
+      top: auto;
+      z-index: auto;
+    }
+
+    .matrix-table tbody th {
+      background-color: #495057;
+      color: white;
+      font-weight: 600;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    
+    .matrix-table td {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .matrix-table td:hover {
+      transform: scale(1.2);
+      z-index: 10;
+      border-color: #007bff;
+      box-shadow: 0 2px 8px rgba(0,123,255,0.3);
+    }
+    
+    .matrix-table td.selected {
+      border: 2px solid #007bff;
+      box-shadow: 0 0 10px rgba(0,123,255,0.5);
+    }
+    
+    .matrix-table td.wildtype-pair {
+      border: 1.5px solid #016c59 !important;
+    }
+    
+    .matrix-table td.wildtype-pair:hover {
+      border: 3px solid #016c59 !important;
+    }
+    
+    /*   Frequency Bar Plots   */
+    .frequency-section {
+      margin-bottom: 0px;
+    }
+    
+    .frequency-section h5 {
+      margin: 0;
+      color: #495057;
+      font-size: 1.00em;
+    }
+    
+    .freq-bar {
+      display: flex;
+      align-items: center;
+      margin-bottom: 1px;
+      font-size: 12px;
+    }
+    
+    .freq-aa {
+      width: 12px;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+
+    .freq-bar.wildtype-row .freq-aa {
+      font-size: 12px;
+      font-weight: 900;
+      font-style: italic;
+      color: #1c9099;
+    }
+    
+    .freq-bar-bg {
+      flex: 1;
+      height: 12px;
+      background: #f0f0f0;
+      border-radius: 1px;
+      margin: 0 0px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .freq-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #83a8d8, #83a8d8);
+      border-radius: 1px;
+      transition: width 0.3s ease;
+    }
+    
+    .freq-bar-fill.wildtype {
+      background: linear-gradient(90deg, #1c9099, #1c9099) !important;
+    }
+    
+    .freq-count {
+      font-size: 9px;
+      color: #666;
+      min-width: 80px;
+      text-align: left;
+    }
+    
+    /*   Cell Info Popup   */
+    .cell-info-popup {
+      position: fixed;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      z-index: 1000;
+      font-size: 13px;
+      max-width: 220px;
+      display: none;
+    }
+    
+    .cell-info-popup h5 {
+      margin: 0 0 6px 0;
+      color: #2c3e50;
+      font-size: 14px;
+    }
+    
+    .cell-info-popup .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+      padding: 2px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .cell-info-popup .info-row:last-child {
+      border-bottom: none;
+    }
+    
+    .cell-info-popup .label {
+      font-weight: 600;
+      color: #495057;
+    }
+    
+    .cell-info-popup .value {
+      color: #333;
+    }
+    
+    /*   Matrix Info Banner   */
+    #matrixInfo {
+      background: #e8f4fd;
+      padding: 8px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      border-left: 3px solid #007bff;
+      font-size: 13px;
+    }
+    
+    #matrixInfo p {
+      margin: 0;
+      font-weight: 500;
+      color: #2c3e50;
+    }
+    
+    /*   Filter Inputs   */
+    input[type="search"] {
+      font-family: inherit;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      padding: 3px 6px;
+      font-size: 14px;
+    }
+    
+    input[type="search"]:focus {
+      outline: none;
+      border-color: #007bff;
+      box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+    }
+
+    /*   Top N Controls   */
+    .top-n-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .top-n-controls label {
+      font-weight: 600;
+      color: #495057;
+    }
+
+    .top-n-controls input[type="number"] {
+      width: 80px;
+      padding: 3px 6px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .top-n-controls input[type="number"]:focus {
+      outline: none;
+      border-color: #007bff;
+      box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+    }
+
+    .top-n-controls .top-n-info {
+      color: #6c757d;
+      font-size: 13px;
+    }
+    
+    /*   Help Icons   */
+    .help-container {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .help-icon {
+      margin-left: 0;  /* Remove left margin since we're using gap */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #007bff;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .help-icon:hover {
+      background: #0056b3;
+      transform: scale(1.1);
+    }
+
+    .help-tooltip {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: normal;
+      width: 280px;
+      z-index: 999;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
+    .help-container:hover .help-tooltip {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .title-help-container {
+      display: inline-flex;
+      align-items: center;
+      position: relative;
+      margin-left: 6px;  /* Small gap between title and help icon */
+    }
+
+    .title-help-icon {
+      margin-left: 0;  /* Remove left margin since we're using container margin */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #007bff;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 15px;
+      transition: all 0.2s ease;
+    }
+
+    .title-help-tooltip {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: normal;
+      width: 320px;
+      z-index: 999;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
+    .title-help-container:hover .title-help-tooltip {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /*   Section Header for Matrix and Frequency Panels   */
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;  /* Add small gap between title and help icon */
+    }
+
+    /*   Responsive Layout   */
+    @media (max-width: 1200px) {
+      .main-content {
+        flex-wrap: nowrap;
+    }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Title -->
+  <h1>🧬 Coevolution Analysis Dashboard 🧬
+    <span class="title-help-container">
+      <span class="title-help-icon">?</span>
+      <div class="title-help-tooltip">
+        <strong>Coevolution Analysis Dashboard</strong><br><br>
+        This tool analyzes amino acid coevolution patterns from multiple sequence alignments:<br><br>
+        • <strong>Rows:</strong> Each row shows a pair of MSA positions, the Z-Score, and the amino acid and position in the reference sequence.<br>
+        • <strong>Z-Score:</strong> Measures how significant/strong the coevolution signal is.<br><br>
+         <strong>Z-Scores below 2 are considered unreliable and should be interpreted with caution.</strong><br><br>
+        • <strong>Further details:</strong> Click rows to analyze specific position pairs.<br>
+      </div>
+    </span>
+  </h1>
+
+
+  <!-- Main Content: Table and Analysis Panels -->
+  <div class="main-content">
+    <!-- CSV Data Table -->
+    <div>
+      <div class="top-n-controls">
+        <label for="topNInput">Show top</label>
+        <input type="number" id="topNInput" value="300" min="1" step="50">
+        <span>pairs</span>
+        <span class="top-n-info" id="topNInfo"></span>
+      </div>
+      <div id="tableContainer"></div>
+    </div>
+    
+    <!-- Analysis Panel: Matrix and Frequencies -->
+    <div class="analysis-panel">
+      <!-- Pairwise Matrix Panel -->
+      <div id="matrixContainer" style="display: none;">
+        <div class="section-header">
+          <h4>🔬 Pairwise Frequency Matrix</h4>
+          <span class="help-container">
+            <span class="help-icon">?</span>
+            <div class="help-tooltip">
+              <strong>Pairwise Frequency Matrix:</strong><br><br>
+              • <strong>Cells:</strong> Show frequency of specific amino acid pairs<br>
+              • <strong>Dark Border:</strong> Indicates wild-type reference pair<br>
+              • <strong>Green/Blue:</strong> Represents frequency or positive coevolution<br>
+              • <strong>Red/Yellow:</strong> Represents negative coevolution<br><br>
+              Toggle between count-based and coevolution-based coloring modes for different insights.  
+            </div>
+          </span>
+        </div>
+        <div class="matrix-controls">
+          <!-- Coloring method dropdown -->
+          <div>
+            <label for="coloringMethod">Coloring:</label>
+            <select id="coloringMethod">
+              <option value="count">Count</option>
+              <option value="deviation" selected>Coevolution</option>
+            </select>
+          </div>
+          <!-- Deviation threshold dropdown (shown only for deviation coloring) -->
+          <span id="deviationThreshold" style="display: none;">
+            <label for="thresholdValue">Threshold:</label>
+            <select id="thresholdValue">
+              <option value="1">1σ</option>
+              <option value="5" selected>5σ</option>
+              <option value="9">9σ</option>
+            </select>
+          </span>
+          <!-- Colorblind mode toggle -->
+          <div class="colorblind-toggle">
+            <label for="colorblindMode">Colorblind mode:</label>
+            <input type="checkbox" id="colorblindToggle" onchange="toggleColorblindMode()" />
+          </div>
+        </div>
+        <!-- Matrix info banner and matrix display area -->
+        <div id="matrixInfo"></div>
+        <div id="matrixDisplay"></div>
+      </div>
+      
+      <!-- Amino Acid Frequency Panel -->
+      <div id="frequencyContainer" style="display: none;">
+        <div class="section-header">
+          <h4>📊 Amino Acid Frequencies</h4>
+          <span class="help-container">
+            <span class="help-icon">?</span>
+            <div class="help-tooltip">
+              <strong>Amino Acid Frequency Bars:</strong><br><br>
+              • <strong>Individual Frequencies:</strong> Shows how often each amino acid appears at each position<br>
+              • <strong>Darker Bars:</strong> Highlight reference amino acid<br>
+              • <strong>Toggle Control:</strong> Show/hide amino acids with zero frequency
+            </div>
+          </span>
+        </div>
+        <!-- Toggle for showing/hiding zeroes in frequency bars -->
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+          <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; cursor: pointer;">
+            <input type="checkbox" id="showZeroFreqs" checked onchange="toggleZeroFreqs()" />
+            Show zeroes
+          </label>
+          <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; cursor: pointer;">
+            <input type="checkbox" id="hideGapsToggle" onchange="toggleHideGaps()" />
+            Hide gaps
+          </label>
+        </div>
+        <!-- Frequency bar plots for i and j positions -->
+        <div class="frequency-section">
+          <h5>Position i Frequencies</h5>
+          <div id="iFrequencies"></div>
+        </div>
+        <div class="frequency-section">
+          <h5>Position j Frequencies</h5>
+          <div id="jFrequencies"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Popup for matrix cell info -->
+  <div id="cellInfoPopup" class="cell-info-popup"></div>
+  
+  <script>
+    // Position tooltips on hover - use CSS-only positioning to keep tooltips within their containers
+    document.addEventListener('DOMContentLoaded', function() {
+      // Tooltips are now positioned via CSS relative to their container
+      // No JavaScript repositioning needed - this keeps tooltips within their parent containers
+    });
+
+    let csvLoaded = false;
+    let fastaLoaded = false;
+    let colorblindMode = false;
+    let showZeroFreqs = true;
+    let hideGaps = false;
+    let currentIValue = null;
+    let currentJValue = null;
+    let currentRefIValue = null;
+    let currentRefJValue = null;
+    let allCsvRows = null;  // Store full CSV data for re-rendering with different top N
+
+    // CSV Table Display and Filtering
+    function displayCSV(csvText, topN) {
+      const allRows = csvText.trim().split(/\r?\n/).map(line => line.split(','));
+      if (allRows.length === 0) return;
+
+      // Store all rows for re-rendering
+      allCsvRows = allRows;
+
+      // Apply top N limit (default 300)
+      if (topN === undefined || topN === null) {
+        topN = parseInt(document.getElementById('topNInput').value) || 300;
+      }
+      const totalDataRows = allRows.length - 1; // exclude header
+      const rows = allRows; // topN limit is applied inside applyFilters, after search filtering
+
+
+      const table = document.createElement('table');
+      window.csvRows = rows; 
+
+      const thead = document.createElement('thead');
+      const tbody = document.createElement('tbody');
+
+      // Calculate column widths based on content
+      const columnWidths = [];
+      for (let colIdx = 0; colIdx < rows[0].length; colIdx++) {
+        let maxWidth = 0;
+        for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+          const cellContent = rows[rowIdx][colIdx] || '';
+          maxWidth = Math.max(maxWidth, cellContent.length);
+        }
+        columnWidths[colIdx] = Math.max(40, Math.min(120, maxWidth * 7 + 12));
+      }
+
+      // Header
+      const headerRow = document.createElement('tr');
+      rows[0].forEach((h, idx) => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        th.style.width = columnWidths[idx] + 'px';
+        th.style.maxWidth = columnWidths[idx] + 'px';
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      // Filters
+      const filtersRow = document.createElement('tr');
+      const totalCols = rows[0].length;
+      rows[0].forEach((_, idx) => {
+        const th = document.createElement('th');
+        th.style.width = columnWidths[idx] + 'px';
+        th.style.maxWidth = columnWidths[idx] + 'px';
+        
+        if (idx >= totalCols - 2) {
+          const input = document.createElement('input');
+          input.type = 'search';
+          input.placeholder = 'Filter…';
+          input.dataset.col = String(idx);
+          input.style.width = '100%';
+          input.style.boxSizing = 'border-box';
+          input.addEventListener('input', debounce(applyFilters, 150));
+          th.appendChild(input);
+        }
+        
+        filtersRow.appendChild(th);
+      });
+      thead.appendChild(filtersRow);
+
+      // Data
+      for (let i = 1; i < rows.length; i++) {
+        const tr = document.createElement('tr');
+        rows[i].forEach((cell, idx) => {
+          const td = document.createElement('td');
+          td.textContent = cell;
+          td.style.width = columnWidths[idx] + 'px';
+          td.style.maxWidth = columnWidths[idx] + 'px';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+
+      table.appendChild(thead);
+      table.appendChild(tbody);
+
+      const container = document.getElementById('tableContainer');
+      container.innerHTML = '';
+      container.appendChild(table);
+
+      enableRowSelection(table);
+      setupColoringMethodListener();
+
+      function enableRowSelection(table) {
+        const tbody = table.tBodies[0];
+        if (!tbody) return;
+
+        Array.from(tbody.rows).forEach(r => {
+          r.setAttribute('aria-selected', 'false');
+          r.classList.remove('row-selected');
+          r.tabIndex = 0;
+        });
+
+        tbody.addEventListener('click', (e) => {
+          const tr = e.target.closest('tr');
+          if (!tr || tr.parentNode !== tbody) return;
+
+          // Clear previous selection
+          Array.from(tbody.rows).forEach(r => {
+            r.classList.remove('row-selected');
+            r.setAttribute('aria-selected', 'false');
+          });
+          
+          document.getElementById('matrixContainer').style.display = 'none';
+          document.getElementById('frequencyContainer').style.display = 'none';
+
+          // Select clicked row
+          tr.classList.add('row-selected');
+          tr.setAttribute('aria-selected', 'true');
+          
+          displayRowSelectionMatrix(tr, rows);
+        });
+      }
+
+
+      // Match helper for position filtering - handles both numeric and text queries
+      // Numeric queries match either exact position or "AAposition" format (e.g., "K123")
+      function matchesQuery(text, query) {
+        if (!query) return true;
+        if (/^\d{1,10}$/.test(query)) {
+          const regex1 = new RegExp(`[A-Za-z]${query}$`);
+          const regex2 = new RegExp(`^${query}$`);
+          return regex1.test(text) || regex2.test(text);
+        } else {
+          return text.includes(query);
+        }
+      }
+
+      // Bidirectional pair filtering:
+      // Since coevolving pairs (i,j) can be searched in either order,
+      // we allow filters to match in any combination:
+      // - Single filter: match in either position column
+      // - Two filters: match (filterA,filterB) OR (filterB,filterA)
+      function applyFilters() {
+        const colInputs = thead.querySelectorAll('tr:nth-child(2) input');
+        const totalCols = rows[0].length;
+        const symA = totalCols - 2;
+        const symB = totalCols - 1;
+
+        let qA = '', qB = '';
+        colInputs.forEach(inp => {
+          const colIdx = parseInt(inp.dataset.col);
+          if (colIdx === symA) qA = (inp.value || '').toLowerCase();
+          if (colIdx === symB) qB = (inp.value || '').toLowerCase();
+        });
+
+        // Apply topN *after* search filtering so the filter sees all rows
+        const topN = parseInt(document.getElementById('topNInput').value) || 300;
+        let visibleCount = 0;
+
+        Array.from(tbody.rows).forEach(tr => {
+          const texts = Array.from(tr.cells).map(td => (td.textContent || '').toLowerCase());
+          let ok = true;
+
+          if (qA || qB) {
+            const a = texts[symA] || '';
+            const b = texts[symB] || '';
+
+            if (qA && !qB) {
+              // Single filter: match in either column
+              ok = matchesQuery(a, qA) || matchesQuery(b, qA);
+            } else if (!qA && qB) {
+              // Single filter: match in either column
+              ok = matchesQuery(a, qB) || matchesQuery(b, qB);
+            } else {
+              // Both filters: match pair in either direction (symmetry)
+              ok = (matchesQuery(a, qA) && matchesQuery(b, qB)) || 
+                   (matchesQuery(a, qB) && matchesQuery(b, qA));
+            }
+          }
+
+          if (ok) {
+            visibleCount++;
+            tr.style.display = visibleCount <= topN ? '' : 'none';
+          } else {
+            tr.style.display = 'none';
+          }
+        });
+
+        const infoEl = document.getElementById('topNInfo');
+      }
+
+      // Expose applyFilters so the topN input can call it without a full re-render
+      window.currentApplyFilters = applyFilters;
+
+      function debounce(fn, delay) {
+        let t;
+        return function (...args) {
+          clearTimeout(t);
+          t = setTimeout(() => fn.apply(this, args), delay);
+        };
+      }
+
+      applyFilters();
+    }
+
+    // Top N change handler - re-apply filters with new limit (no re-render; preserves search inputs)
+    document.getElementById('topNInput').addEventListener('change', function() {
+      if (window.currentApplyFilters) {
+        window.currentApplyFilters();
+      }
+    });
+    
+    // FASTA Parsing
+    function parseFASTA(text) {
+      const headers = [];
+      const sequences = [];
+
+      let seqChunks = [];
+      let sawHeader = false;
+
+      const lines = text.split(/\r?\n/);
+      for (let raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith('>')) {
+          if (sawHeader) {
+            sequences.push(seqChunks.join(''));
+            seqChunks = [];
+          } else {
+            sawHeader = true;
+          }
+          headers.push(line.slice(1).trim());
+        } else {
+          if (!sawHeader) continue;
+          seqChunks.push(line.replace(/\s+/g, ''));
+        }
+      }
+      if (sawHeader) {
+        sequences.push(seqChunks.join(''));
+      }
+
+      return { headers, sequences };
+    }
+
+    // Load FASTA from file input
+    function loadFASTAFromFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result || '';
+        const fasta = parseFASTA(text);
+        window._currentFasta = {
+          name: file.name || 'unnamed.fasta',
+          headers: fasta.headers,
+          sequences: fasta.sequences,
+          size: file.size || 0,
+          type: file.type || 'text/plain'
+        };
+
+        const status = document.getElementById('fastaStatus');
+        if (status) {
+          status.textContent = `Loaded ${fasta.headers.length} record(s) from ${file.name}`;
+        }
+        fastaLoaded = true;
+      };
+      reader.readAsText(file);
+    }
+
+    //   Frequency Bar Plot Display  
+    function displayFrequencies(iValue, jValue, refIValue, refJValue) {
+      // Store current values for toggle refresh
+      currentIValue = iValue;
+      currentJValue = jValue;
+      currentRefIValue = refIValue;
+      currentRefJValue = refJValue;
+
+      // Use reference positions if provided, otherwise fall back to MSA positions
+      const displayIPos = refIValue !== undefined ? refIValue : iValue;
+      const displayJPos = refJValue !== undefined ? refJValue : jValue;
+
+      
+      // Get wild type residues from row
+      const selectedRow = document.querySelector('tbody tr.row-selected');
+      let wildTypeI = null, wildTypeJ = null;
+      
+      if (selectedRow && window.csvRows) {
+        const cells = Array.from(selectedRow.cells).map(td => td.textContent);
+        const totalCols = window.csvRows[0].length;
+        
+        // Get ref amino acids
+        if (cells[totalCols - 2]) {
+          wildTypeI = cells[totalCols - 2].charAt(0).toUpperCase();
+        }
+        if (cells[totalCols - 1]) {
+          wildTypeJ = cells[totalCols - 1].charAt(0).toUpperCase();
+        }
+      }
+
+      const sequences = window._currentFasta.sequences;      
+      const aminoAcids = ['A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', '-'];
+      const aminoAcidsToShow = hideGaps ? aminoAcids.filter(aa => aa !== '-') : aminoAcids;
+      
+      const iCounts = {};
+      const jCounts = {};
+
+      const iPos = parseInt(iValue) - 1;
+      const jPos = parseInt(jValue) - 1;      
+
+      aminoAcids.forEach(aa => {
+        iCounts[aa] = 0;
+        jCounts[aa] = 0;
+      });
+      
+      let validSequences = 0;
+      
+      sequences.forEach((seq) => {
+        const iResidue = (iPos >= 0 && iPos < seq.length) ? seq[iPos].toUpperCase() : '-';
+        const jResidue = (jPos >= 0 && jPos < seq.length) ? seq[jPos].toUpperCase() : '-';
+        
+        if (aminoAcids.includes(iResidue) && aminoAcids.includes(jResidue)) {
+          iCounts[iResidue]++;
+          jCounts[jResidue]++;
+          validSequences++;
+        }
+      });
+      
+      // Calculate totals excluding gaps if hideGaps is true
+      let iTotalCount = 0;
+      let jTotalCount = 0;
+      aminoAcidsToShow.forEach(aa => {
+        iTotalCount += iCounts[aa];
+        jTotalCount += jCounts[aa];
+      });
+      
+      const maxICount = Math.max(...Object.values(iCounts));
+      const maxJCount = Math.max(...Object.values(jCounts));
+      
+      document.querySelector('.frequency-section h5').textContent = `Position ${displayIPos} frequencies`;
+      document.querySelectorAll('.frequency-section h5')[1].textContent = `Position ${displayJPos} frequencies`;
+      
+      // Display i frequencies
+      let iHTML = '';
+      aminoAcidsToShow.forEach(aa => {
+        const count = iCounts[aa];
+        const percentage = iTotalCount > 0 ? (count / iTotalCount * 100) : 0;
+        const isWildType = aa === wildTypeI;
+        if (showZeroFreqs || count > 0) {
+          iHTML += `
+            <div class="freq-bar ${isWildType ? 'wildtype-row' : ''}">
+              <span class="freq-aa">${aa}</span>
+              <div class="freq-bar-bg">
+                <div class="freq-bar-fill ${isWildType ? 'wildtype' : ''}" style="width: ${percentage}%"></div>
+              </div>
+              <span class="freq-count">${count}<span class="freq-count">(${percentage.toFixed(1)}%)</span></span>
+            </div>
+          `;
+        }
+      });
+      
+      // Display j frequencies
+      let jHTML = '';
+      aminoAcidsToShow.forEach(aa => {
+        const count = jCounts[aa];
+        const percentage = jTotalCount > 0 ? (count / jTotalCount * 100) : 0;
+        const isWildType = aa === wildTypeJ;
+        if (showZeroFreqs || count > 0) {
+          jHTML += `
+            <div class="freq-bar ${isWildType ? 'wildtype-row' : ''}">
+              <span class="freq-aa">${aa}</span>
+              <div class="freq-bar-bg">
+                <div class="freq-bar-fill ${isWildType ? 'wildtype' : ''}" style="width: ${percentage}%"></div>
+              </div>
+              <span class="freq-count">${count}<span class="freq-count">(${percentage.toFixed(1)}%)</span></span>
+            </div>
+          `;
+        }
+      });
+      
+      document.getElementById('iFrequencies').innerHTML = iHTML;
+      document.getElementById('jFrequencies').innerHTML = jHTML;
+      document.getElementById('frequencyContainer').style.display = 'block';
+    }
+
+    // Show Zero Frequencies Toggle  
+    function toggleZeroFreqs() {
+      showZeroFreqs = document.getElementById('showZeroFreqs').checked;
+      if (currentIValue !== null && currentJValue !== null) {
+        displayFrequencies(currentIValue, currentJValue, currentRefIValue, currentRefJValue);
+      }
+    }
+
+    // Hide Gaps Toggle  
+    function toggleHideGaps() {
+      hideGaps = document.getElementById('hideGapsToggle').checked;
+      if (currentIValue !== null && currentJValue !== null) {
+        displayFrequencies(currentIValue, currentJValue, currentRefIValue, currentRefJValue);
+      }
+    }
+
+    // Pairwise Matrix Display  
+    function displayPairwiseMatrix(iValue, jValue) {
+      const matrixContainer = document.getElementById('matrixContainer');
+      const matrixInfo = document.getElementById('matrixInfo');
+      const matrixDisplay = document.getElementById('matrixDisplay');
+      const coloringMethod = document.getElementById('coloringMethod').value;
+      const threshold = parseFloat(document.getElementById('thresholdValue').value);
+
+      // Get wild type residues and position names from the selected row
+      const selectedRow = document.querySelector('tbody tr.row-selected');
+      let wildTypeI = null, wildTypeJ = null;
+      let axisLabelI = '', axisLabelJ = '';
+      if (selectedRow && window.csvRows) {
+        const cells = Array.from(selectedRow.cells).map(td => td.textContent);
+        const totalCols = window.csvRows[0].length;
+        // Get wildtype (first char) and axis label (numeric part) for i and j
+        if (cells[totalCols - 2]) {
+          wildTypeI = cells[totalCols - 2].charAt(0).toUpperCase();
+          axisLabelI = cells[totalCols - 2].substring(1);
+        }
+        if (cells[totalCols - 1]) {
+          wildTypeJ = cells[totalCols - 1].charAt(0).toUpperCase();
+          axisLabelJ = cells[totalCols - 1].substring(1);
+        }
+      }
+
+      const sequences = window._currentFasta.sequences;
+      // Convert iValue/jValue to 0-based indices
+      const iPos = parseInt(iValue) - 1;
+      const jPos = parseInt(jValue) - 1;
+
+      const aminoAcids = ['A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', '-'];
+
+      const matrix = {};
+      const iCounts = {};
+      const jCounts = {};
+
+      aminoAcids.forEach(aa1 => {
+        matrix[aa1] = {};
+        iCounts[aa1] = 0;
+        jCounts[aa1] = 0;
+        aminoAcids.forEach(aa2 => {
+          matrix[aa1][aa2] = 0;
+        });
+      });
+
+      let validPairs = 0;
+
+      sequences.forEach((seq) => {
+        const iResidue = (iPos >= 0 && iPos < seq.length) ? seq[iPos].toUpperCase() : '-';
+        const jResidue = (jPos >= 0 && jPos < seq.length) ? seq[jPos].toUpperCase() : '-';
+
+        if (aminoAcids.includes(iResidue) && aminoAcids.includes(jResidue)) {
+          matrix[iResidue][jResidue]++;
+          iCounts[iResidue]++;
+          jCounts[jResidue]++;
+          validPairs++;
+        }
+      });
+
+      if (validPairs === 0) {
+        const emptyParagraph = document.createElement('p');
+        emptyParagraph.style.color = '#666';
+        emptyParagraph.textContent = 'No valid residue pairs found.';
+        matrixInfo.replaceChildren(emptyParagraph);
+        matrixDisplay.innerHTML = '';
+        matrixContainer.style.display = 'block';
+        return;
+      }
+
+      // Calculate coloring values - either raw counts or coevolution z-scores
+      let colorValues = {};
+      let maxValue = 0;
+      let minValue = 0;
+
+      if (coloringMethod === 'count') {
+        // Simple count mode: color intensity = frequency
+        aminoAcids.forEach(aa1 => {
+          colorValues[aa1] = {};
+          aminoAcids.forEach(aa2 => {
+            const count = matrix[aa1][aa2];
+            colorValues[aa1][aa2] = count;
+            maxValue = Math.max(maxValue, count);
+          });
+        });
+      } else if (coloringMethod === 'deviation') {
+        // Coevolution mode: calculate z-score for each pair
+        // z-score measures deviation from statistical independence
+        // positive = pair appears more often than expected (coevolving)
+        // negative = pair appears less often than expected (anti-coevolving)
+        aminoAcids.forEach(aa1 => {
+          colorValues[aa1] = {};
+          aminoAcids.forEach(aa2 => {
+            const observed = matrix[aa1][aa2];
+            // Expected count if positions were independent: P(aa1) * P(aa2) * N
+            const expected = (iCounts[aa1] * jCounts[aa2]) / validPairs;
+            // Binomial variance for the expected count
+            const variance = expected * (1 - iCounts[aa1]/validPairs) * (1 - jCounts[aa2]/validPairs);
+            const stdDev = Math.sqrt(variance);
+            const zScore = stdDev > 0 ? (observed - expected) / stdDev : 0;
+            // Only color cells exceeding the threshold (e.g., 1σ, 5σ, 9σ)
+            const deviation = Math.abs(zScore) >= threshold ? zScore : 0;
+            colorValues[aa1][aa2] = deviation;
+            maxValue = Math.max(maxValue, Math.abs(deviation));
+            minValue = Math.min(minValue, deviation);
+          });
+        });
+        // Symmetric scale for positive/negative deviations
+        maxValue = Math.max(maxValue, Math.abs(minValue));
+      }
+
+      //   Matrix Table with Axis Labels  
+      let matrixHTML = `<div style="display: flex; align-items: center;">`;
+
+      // Y-axis label
+      matrixHTML += `<div style="display: flex; align-items: center; justify-content: center; height: ${aminoAcids.length * 19 + 25}px; min-width: 32px;">
+        <div style="writing-mode: vertical-rl; transform: rotate(180deg); font-weight: bold; color: #495057; font-size: 11px; text-align: center;">
+          Reference Position: ${axisLabelI}
+        </div>
+      </div>`;
+
+      // Matrix and X-axis label
+      matrixHTML += `<div style="display: flex; flex-direction: column; align-items: center;">`;
+
+      // X-axis label
+      matrixHTML += `<div style="text-align: center; font-weight: bold; color: #495057; margin-bottom: 2px; font-size: 11px;">
+          Reference Position: ${axisLabelJ}
+      </div>`;
+
+      // Matrix table
+      matrixHTML += `<table class="matrix-table">
+        <thead>
+          <tr>
+            <th></th>`;
+      aminoAcids.forEach(aa => {
+        const isWildType = aa === wildTypeJ;
+        matrixHTML += `<th class="${isWildType ? 'wildtype-label' : ''}">${aa}</th>`;
+      });
+      matrixHTML += `</tr></thead><tbody>`;
+      aminoAcids.forEach(aa1 => {
+        const isWildTypeRow = aa1 === wildTypeI;
+        matrixHTML += `<tr><th class="${isWildTypeRow ? 'wildtype-label' : ''}">${aa1}</th>`;
+        aminoAcids.forEach(aa2 => {
+          const count = matrix[aa1][aa2];
+          const colorValue = colorValues[aa1][aa2];
+          const isWildTypePair = (aa1 === wildTypeI && aa2 === wildTypeJ);
+          let backgroundColor;
+          if (coloringMethod === 'count') {
+            if (count > 0) {
+              const intensity = Math.min(1, colorValue / maxValue);
+              if (colorblindMode) {
+                backgroundColor = `rgba(12, 123, 220, ${0.1 + intensity * 0.7})`; // #0C7BDC
+              } else {
+                backgroundColor = `rgba(144, 238, 144, ${0.3 + intensity * 0.7})`;
+              }
+            } else {
+              backgroundColor = '#f9f9f9';
+            }
+          } else if (coloringMethod === 'deviation') {
+            if (Math.abs(colorValue) >= threshold) {
+              if (colorValue > 0) {
+                const intensity = Math.min(1, Math.abs(colorValue) / maxValue);
+                if (colorblindMode) {
+                  backgroundColor = `rgba(12, 123, 220, ${0.1 + intensity * 0.7})`; // #0C7BDC
+                } else {
+                  backgroundColor = `rgba(144, 238, 144, ${0.3 + intensity * 0.7})`;
+                }
+              } else {
+                const intensity = Math.min(1, Math.abs(colorValue) / maxValue);
+                if (colorblindMode) {
+                  backgroundColor = `rgba(255, 194, 10, ${0.3 + intensity * 0.7})`; // #FFC20A
+                } else {
+                  backgroundColor = `rgba(255, 182, 193, ${0.3 + intensity * 0.7})`;
+                }
+              }
+            } else {
+              backgroundColor = '#f9f9f9';
+            }
+          }
+          matrixHTML += `<td style="background-color: ${backgroundColor}" 
+                          class="${isWildTypePair ? 'wildtype-pair' : ''}"
+                          data-aa1="${aa1}" data-aa2="${aa2}" 
+                          data-count="${count}" data-valid-pairs="${validPairs}"
+                          data-i-count="${iCounts[aa1]}" data-j-count="${jCounts[aa2]}"
+                          onclick="showCellInfo(event, this)">${count || ''}</td>`;
+        });
+        matrixHTML += `</tr>`;
+      });
+      matrixHTML += `</tbody></table>`;
+
+      matrixHTML += `</div></div>`;
+
+      const methodText = coloringMethod === 'count' ? 'by count' : `by deviation from independence (≥${threshold}σ)`;
+      const infoParagraph = document.createElement('p');
+      const positionsLabel = document.createElement('strong');
+      positionsLabel.textContent = `MSA positions ${iValue} and ${jValue}`;
+      infoParagraph.appendChild(positionsLabel);
+      infoParagraph.append(` | Total pairs: ${validPairs} | Colored ${methodText}`);
+      matrixInfo.replaceChildren(infoParagraph);
+      matrixDisplay.innerHTML = matrixHTML;
+      matrixContainer.style.display = 'block';
+    }
+
+    function toggleColorblindMode() {
+      colorblindMode = document.getElementById('colorblindToggle').checked;
+      const selectedRow = document.querySelector('tbody tr.row-selected');
+      if (selectedRow) displayRowSelectionMatrix(selectedRow, window.csvRows);
+    }
+    
+    //   Coloring Method/Threshold Listeners  
+    function setupColoringMethodListener() {
+      const coloringSelect = document.getElementById('coloringMethod');
+      const thresholdContainer = document.getElementById('deviationThreshold');
+      const thresholdSelect = document.getElementById('thresholdValue');
+      
+      function updateThresholdVisibility() {
+        if (coloringSelect.value === 'deviation') {
+          thresholdContainer.style.display = 'inline';
+        } else {
+          thresholdContainer.style.display = 'none';
+        }
+      }
+      
+      if (coloringSelect) {
+        coloringSelect.addEventListener('change', () => {
+          updateThresholdVisibility();
+          const selectedRow = document.querySelector('tbody tr.row-selected');
+          if (selectedRow) {
+            const csvRows = window.csvRows;
+            displayRowSelectionMatrix(selectedRow, csvRows);
+          }
+        });
+      }
+      
+      if (thresholdSelect) {
+        thresholdSelect.addEventListener('change', () => {
+          const selectedRow = document.querySelector('tbody tr.row-selected');
+          if (selectedRow) {
+            const csvRows = window.csvRows;
+            displayRowSelectionMatrix(selectedRow, csvRows);
+          }
+        });
+      }
+      
+      updateThresholdVisibility();
+    }
+
+    //   Row Selection and Matrix/Frequency Display  
+    function displayRowSelectionMatrix(selectedRow, csvRows) {
+      if (!selectedRow || !csvRows || csvRows.length < 1) {
+        document.getElementById('matrixContainer').style.display = 'none';
+        document.getElementById('frequencyContainer').style.display = 'none';
+        return;
+      }
+      
+      const cells = Array.from(selectedRow.cells).map(td => td.textContent);
+      const headers = csvRows[0];
+      
+      const iColIndex = headers.findIndex(h => h.toLowerCase() === 'msa_i');
+      const jColIndex = headers.findIndex(h => h.toLowerCase() === 'msa_j');
+      const refIColIndex = headers.findIndex(h => h.toLowerCase() === 'ref_i');
+      const refJColIndex = headers.findIndex(h => h.toLowerCase() === 'ref_j');
+      
+      if (iColIndex === -1 || jColIndex === -1) {
+        document.getElementById('matrixContainer').style.display = 'none';
+        document.getElementById('frequencyContainer').style.display = 'none';
+        return;
+      }
+      
+      const iValue = cells[iColIndex];
+      const jValue = cells[jColIndex];
+      const refIValue = refIColIndex !== -1 ? cells[refIColIndex] : iValue;
+      const refJValue = refJColIndex !== -1 ? cells[refJColIndex] : jValue;
+      
+      if (window._currentFasta && window._currentFasta.sequences.length > 0) {
+        displayPairwiseMatrix(iValue, jValue);
+        displayFrequencies(iValue, jValue, refIValue, refJValue);
+      } else {
+        document.getElementById('matrixContainer').style.display = 'none';
+        document.getElementById('frequencyContainer').style.display = 'none';
+      }
+    }
+
+    //   Matrix Cell Info Popup  
+    function showCellInfo(event, cell) {
+      const popup = document.getElementById('cellInfoPopup');
+      const aa1 = cell.dataset.aa1;
+      const aa2 = cell.dataset.aa2;
+      const count = parseInt(cell.dataset.count) || 0;
+      const validPairs = parseInt(cell.dataset.validPairs);
+      const iCount = parseInt(cell.dataset.iCount);
+      const jCount = parseInt(cell.dataset.jCount);
+      
+      const expected = (iCount * jCount) / validPairs;
+      const variance = expected * (1 - iCount/validPairs) * (1 - jCount/validPairs);
+      const stdDev = Math.sqrt(variance);
+      const zScore = stdDev > 0 ? (count - expected) / stdDev : 0;
+      const percentage = (count / validPairs * 100);
+      
+      // Clear previous selections
+      document.querySelectorAll('.matrix-table td.selected').forEach(td => {
+        td.classList.remove('selected');
+      });
+
+      // Select current cell
+      cell.classList.add('selected');
+      
+      popup.innerHTML = `
+        <h5>${aa1}/${aa2} Pair Information</h5>
+        <div class="info-row">
+          <span class="label">Observed count:</span>
+          <span class="value">${count}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Expected count:</span>
+          <span class="value">${expected.toFixed(2)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Z-score:</span>
+          <span class="value">${zScore.toFixed(2)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Frequency:</span>
+          <span class="value">${percentage.toFixed(1)}%</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Pair:</span>
+          <span class="value">${aa1}/${aa2}</span>
+        </div>
+      `;
+      
+      // Position popup
+      const rect = cell.getBoundingClientRect();
+      popup.style.left = (rect.right + 10) + 'px';
+      popup.style.top = rect.top + 'px';
+      popup.style.display = 'block';
+
+      // Remove previous click to avoid stacking
+      document.removeEventListener('click', window._cellPopupClickHandler, true);
+
+      // Hide popup when clicking elsewhere
+      window._cellPopupClickHandler = function hidePopup(e) {
+        if (!popup.contains(e.target) && e.target !== cell) {
+          popup.style.display = 'none';
+          cell.classList.remove('selected');
+          document.removeEventListener('click', window._cellPopupClickHandler, true);
+        } else if (e.target !== cell) {
+          // Do nothing if clicking the same cell
+        }
+      };
+      setTimeout(() => {
+        document.addEventListener('click', window._cellPopupClickHandler, true);
+      }, 0);
+    }
+  </script>
+</body>
+</html>

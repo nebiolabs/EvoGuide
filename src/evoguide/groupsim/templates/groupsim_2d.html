@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>GroupSim 2D Pairwise Analysis</title>
+<style>
+  /* ==========================================================================
+     Base Styles
+     ========================================================================== */
+  body { 
+    font-family: Arial, sans-serif; 
+    margin: 20px; 
+    background: #f9f9f9; 
+  }
+  
+  h1 { color: #333; }
+  
+  /* ==========================================================================
+     Controls
+     ========================================================================== */
+  .controls { 
+    margin: 20px 0; 
+    padding: 15px; 
+    background: #fff; 
+    border: 1px solid #ddd; 
+    border-radius: 5px; 
+  }
+  
+  .controls label { 
+    margin-right: 10px; 
+    font-weight: bold; 
+  }
+  
+  .controls input { 
+    margin-right: 20px; 
+    padding: 5px; 
+  }
+  
+  .controls button { 
+    margin-right: 15px; 
+    padding: 6px 12px; 
+    border: 1px solid #4CAF50; 
+    background: #4CAF50; 
+    color: white; 
+    border-radius: 4px; 
+    cursor: pointer; 
+    font-size: 13px; 
+    transition: background 0.2s; 
+  }
+  
+  .controls button:hover { background: #43a047; }
+
+  /* ==========================================================================
+     Layout
+     ========================================================================== */
+  .main-content { 
+    display: flex; 
+    gap: 20px; 
+    align-items: flex-start; 
+  }
+  
+  .table-wrapper { 
+    flex: 0 0 auto; 
+    max-width: 60%; 
+    overflow-x: auto; 
+  }
+
+  /* ==========================================================================
+     Data Table
+     ========================================================================== */
+  #dataTable { 
+    width: auto; 
+    table-layout: auto; 
+    border-collapse: collapse; 
+    background: white; 
+    margin: 20px 0; 
+    font-size: 13px; 
+  }
+  
+  #dataTable th, 
+  #dataTable td { 
+    border: 1px solid #ddd; 
+    padding: 8px; 
+    text-align: left; 
+    white-space: nowrap; 
+  }
+  
+  #dataTable th { 
+    background-color: #2196F3; 
+    color: white; 
+    position: sticky; 
+    top: 0; 
+  }
+  
+  #dataTable th[style*="cursor: pointer"]:hover { 
+    background-color: #1976D2; 
+    text-decoration: underline; 
+  }
+  
+  #dataTable tr:nth-child(even) { background-color: #f2f2f2; }
+  #dataTable tr:hover { background-color: #ddd; cursor: pointer; }
+  #dataTable tr.selected { background-color: #bbdefb; }
+
+  /* ==========================================================================
+     AA Visualization Panel
+     ========================================================================== */
+  :root {
+    --aa-bar-gap: 22px;
+  }
+  
+  .aa-visualization { 
+    flex: 1; 
+    width: auto; 
+    max-width: 900px; 
+    padding: 24px; 
+    background: white; 
+    border: 1px solid #ddd; 
+    border-radius: 5px; 
+    display: none; 
+    position: sticky; 
+    top: 20px; 
+  }
+  
+  .aa-visualization h3 { 
+    margin-top: 0; 
+    color: #333; 
+    font-size: 18px; 
+  }
+  
+  .position-metadata { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 15px; 
+    font-size: 14px; 
+    color: #555; 
+    margin: 8px 0 0; 
+  }
+  
+  .position-metadata span { 
+    display: flex; 
+    align-items: center; 
+    gap: 4px; 
+  }
+
+  /* ==========================================================================
+     AA Chart Controls
+     ========================================================================== */
+  .aa-mode-controls { 
+    display: flex; 
+    gap: 12px; 
+    align-items: center; 
+    margin: 12px 0 0; 
+    flex-wrap: wrap; 
+  }
+  
+  .aa-mode-checkbox { 
+    display: inline-flex; 
+    align-items: center; 
+    gap: 8px; 
+    font-size: 15px; 
+    font-weight: 600; 
+    color: #333; 
+    cursor: pointer; 
+  }
+  
+  .aa-mode-checkbox input { 
+    width: 16px; 
+    height: 16px; 
+    cursor: pointer; 
+  }
+  
+  .aa-mode-label { 
+    font-size: 14px; 
+    color: #555; 
+  }
+
+  /* ==========================================================================
+     AA Bar Chart
+     ========================================================================== */
+  .aa-chart-wrapper { 
+    position: relative; 
+    padding-left: 40px; 
+    padding-bottom: 30px; 
+    margin-top: 20px; 
+    overflow-x: auto; 
+    max-width: 100%; 
+  }
+  
+  .aa-chart { 
+    display: flex; 
+    align-items: flex-end; 
+    height: 200px; 
+    gap: var(--aa-bar-gap); 
+    border-left: 2px solid #333; 
+    border-bottom: 2px solid #333; 
+    padding: 10px 10px 0 10px; 
+    min-width: 0; 
+    width: calc(100% - 50px); 
+    max-width: calc(100% - 50px); 
+  }
+  
+  .aa-bar-group { 
+    flex: 1; 
+    display: flex; 
+    flex-direction: row; 
+    gap: 2px; 
+    align-items: flex-end; 
+    justify-content: center; 
+    height: 100%; 
+  }
+  
+  .aa-bar-single { 
+    flex: 1; 
+    min-width: 3px; 
+    width: 100%; 
+    border-radius: 2px 2px 0 0; 
+    transition: opacity 0.2s; 
+    cursor: pointer; 
+  }
+  
+  .aa-bar-single:hover { opacity: 0.7; }
+
+  /* ==========================================================================
+     AA Chart Axes
+     ========================================================================== */
+  .aa-x-labels { 
+    display: flex; 
+    gap: var(--aa-bar-gap); 
+    margin-top: 5px; 
+    padding: 5px 10px 0 10px; 
+    min-width: 0; 
+    width: calc(100% - 50px); 
+    max-width: calc(100% - 50px); 
+  }
+  
+  .aa-x-label { 
+    flex: 1; 
+    text-align: center; 
+    font-size: 13px; 
+    font-weight: bold; 
+    font-family: monospace; 
+    color: #333; 
+  }
+  
+  .aa-y-axis { 
+    position: absolute; 
+    left: 0; 
+    top: 10px; 
+    bottom: 30px; 
+    width: 35px; 
+    display: flex; 
+    flex-direction: column; 
+    justify-content: space-between; 
+    font-size: 12px; 
+    color: #666; 
+  }
+  
+  .aa-y-tick { 
+    text-align: right; 
+    padding-right: 5px; 
+  }
+
+  /* ==========================================================================
+     Legend
+     ========================================================================== */
+  .aa-legend { 
+    display: flex; 
+    gap: 15px; 
+    margin-top: 15px; 
+    padding-top: 15px; 
+    border-top: 1px solid #ddd; 
+    font-size: 14px; 
+    justify-content: center; 
+    flex-wrap: wrap; 
+  }
+  
+  .aa-legend-item { 
+    display: flex; 
+    align-items: center; 
+    gap: 5px; 
+  }
+  
+  .aa-legend-color { 
+    width: 20px; 
+    height: 15px; 
+    border-radius: 2px; 
+  }
+
+  /* ==========================================================================
+     AA Data Table (for position-wise view toggle)
+     ========================================================================== */
+  .aa-data-table-wrapper {
+    margin-top: 15px;
+    overflow-x: auto;
+    display: none; /* Hidden by default, shown when table mode is active */
+  }
+  .aa-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    font-size: 14px;
+  }
+  .aa-data-table th,
+  .aa-data-table td {
+    border: 1px solid #e0e0e0;
+    padding: 4px 6px;
+    text-align: center;
+    min-width: 35px;
+  }
+  .aa-data-table th {
+    background-color: #f5f5f5;
+    font-weight: bold;
+    color: #333;
+    position: sticky;
+    top: 0;
+    font-family: monospace;
+  }
+  .aa-data-table .group-col {
+    font-weight: bold;
+    background-color: #fafafa;
+    text-align: left;
+    padding-left: 12px;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .aa-data-table .freq-cell {
+    position: relative;
+    font-weight: 500;
+  }
+
+  /* ==========================================================================
+     Pair Matrix (inline - used for reference)
+     ========================================================================== */
+  .pair-matrix-wrapper { 
+    margin-top: 30px; 
+    border-top: 2px solid #ddd; 
+    padding-top: 20px; 
+  }
+  
+  .pair-matrix-title { 
+    font-size: 16px; 
+    font-weight: bold; 
+    color: #333; 
+    margin-bottom: 15px; 
+  }
+  
+  .pair-matrix-scroll { 
+    overflow: auto; 
+    max-height: 600px; 
+    border: 1px solid #ddd; 
+  }
+  
+  .pair-matrix { 
+    display: grid; 
+    gap: 1px; 
+    background: #ccc; 
+    padding: 1px; 
+    width: fit-content; 
+  }
+  
+  .pair-matrix-cell { 
+    width: 30px; 
+    height: 30px; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    font-size: 10px; 
+    font-weight: bold; 
+    color: #000; 
+    cursor: pointer; 
+    transition: transform 0.1s; 
+    border: 1px solid rgba(0,0,0,0.1); 
+  }
+  
+  .pair-matrix-cell:hover { 
+    transform: scale(1.15); 
+    z-index: 10; 
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3); 
+  }
+  
+  .pair-matrix-label { 
+    background: #f0f0f0; 
+    font-weight: bold; 
+    color: #333; 
+    cursor: default; 
+  }
+  
+  .pair-matrix-label:hover { 
+    transform: none; 
+    box-shadow: none; 
+  }
+  
+  .pair-tooltip { 
+    position: absolute; 
+    background: rgba(0,0,0,0.9); 
+    color: white; 
+    padding: 8px 12px; 
+    border-radius: 4px; 
+    font-size: 12px; 
+    pointer-events: none; 
+    z-index: 1000; 
+    white-space: nowrap; 
+    display: none; 
+  }
+</style>
+</head>
+<body>
+  <h1>GroupSim 2D Pairwise Position Analysis</h1>
+  
+  <div class="controls">
+    <label>Show Top N Pairs:</label>
+    <input type="number" id="topN" value="50" min="1" max="1000" onchange="updateDisplay()" />
+    <button onclick="downloadCSV()">Download All Data</button>
+  </div>
+  
+  <div class="main-content">
+    <div class="table-wrapper">
+      <table id="dataTable">
+        <thead id="tableHeader"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    
+    <div class="aa-visualization" id="aaVisualization">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="margin: 0;">AA Distribution for Position Pair</h3>
+        <button onclick="openPairMatrixPopup()" style="padding: 8px 16px; background: #2196F3; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
+          Open Pair Matrix
+        </button>
+      </div>
+      <div class="aa-mode-controls">
+        <label class="aa-mode-checkbox">
+          <input type="checkbox" id="aaModeCheckbox" onchange="toggleAaDisplay(this)" />
+          Percentage View
+        </label>
+        <span id="aaModeLabel" class="aa-mode-label">Viewing Counts</span>
+        <span style="margin: 0 10px; color: #ccc;">|</span>
+        <label class="aa-mode-checkbox">
+          <input type="checkbox" id="viewModeCheckbox" onchange="toggleViewMode(this)" />
+          Table View
+        </label>
+        <span id="viewModeLabel" class="aa-mode-label">Viewing Charts</span>
+      </div>
+      <div id="aaContent"></div>
+    </div>
+  </div>
+  
+  <div class="pair-tooltip" id="pairTooltip"></div>
+  
+<script>
+// =============================================================================
+// Configuration & State
+// =============================================================================
+
+const CSV_DATA = null;
+const FASTA_CONTENT = null;
+const POPUP_TEMPLATE = null;
+
+const ALL_AMINO_ACIDS = ['A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', '-'];
+const COLOR_PALETTE = ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4', '#8BC34A', '#FFC107', '#E91E63', '#3F51B5'];
+
+let allData = [];
+let fastaSequences = [];
+let selectedRow = null;
+let groupNames = [];
+let aaDisplayMode = 'counts';
+let viewMode = 'chart'; // 'chart' or 'table'
+let sortColumn = null;
+let sortAscending = true;
+let displayedData = [];
+
+
+// =============================================================================
+// CSV Parsing
+// =============================================================================
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    
+    if (char === '"') {
+      if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      result.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+function parseCSV(csvText) {
+  const lines = csvText.trim().split('\n');
+  if (lines.length < 2) return [];
+  
+  const headers = parseCSVLine(lines[0]);
+  
+  // Extract group names from _counts columns
+  groupNames = headers
+    .filter(h => h.endsWith('_counts'))
+    .map(h => h.replace('_counts', ''));
+  
+  const data = [];
+  for (let i = 1; i < lines.length; i++) {
+    const values = parseCSVLine(lines[i]);
+    const row = {};
+    
+    headers.forEach((header, idx) => {
+      let value = values[idx] || '';
+      if (!isNaN(value) && value !== '' && value.trim() !== '') {
+        row[header] = parseFloat(value);
+      } else {
+        row[header] = value;
+      }
+    });
+    
+    data.push(row);
+  }
+  
+  return data;
+}
+
+
+// =============================================================================
+// FASTA Parsing
+// =============================================================================
+
+function parseFASTA(fastaText) {
+  const sequences = [];
+  const lines = fastaText.split('\n');
+  let currentSeq = '';
+  
+  for (let line of lines) {
+    line = line.trim();
+    if (line.startsWith('>')) {
+      if (currentSeq) {
+        sequences.push(currentSeq);
+        currentSeq = '';
+      }
+    } else if (line) {
+      currentSeq += line;
+    }
+  }
+  if (currentSeq) {
+    sequences.push(currentSeq);
+  }
+  
+  return sequences;
+}
+
+
+// =============================================================================
+// Utility Functions
+// =============================================================================
+
+function getGroupColors() {
+  const colors = {};
+  groupNames.forEach((name, idx) => {
+    colors[name] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
+  });
+  return colors;
+}
+
+function hexToRgb(hex) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : { r: 150, g: 150, b: 150 };
+}
+
+function parseTupleString(tupleStr) {
+  if (typeof tupleStr === 'string') {
+    const match = tupleStr.match(/\(([^,]+),\s*([^)]+)\)/);
+    if (match) {
+      return [
+        match[1] === 'None' ? null : match[1],
+        match[2] === 'None' ? null : match[2]
+      ];
+    }
+  } else if (Array.isArray(tupleStr) && tupleStr.length >= 2) {
+    return [tupleStr[0], tupleStr[1]];
+  }
+  return [tupleStr, null];
+}
+
+
+// =============================================================================
+// AA Distribution Extraction
+// =============================================================================
+
+function getGroupAADistributions(rowData) {
+  const pos1Distributions = {};
+  const pos2Distributions = {};
+  
+  groupNames.forEach(groupName => {
+    const countsKey = groupName + '_counts';
+    const countsStr = rowData[countsKey];
+    
+    if (!countsStr) return;
+    
+    try {
+      const countsDict = eval('(' + countsStr.replace(/'/g, '"') + ')');
+      
+      pos1Distributions[groupName] = {};
+      pos2Distributions[groupName] = {};
+      ALL_AMINO_ACIDS.forEach(aa => {
+        pos1Distributions[groupName][aa] = 0;
+        pos2Distributions[groupName][aa] = 0;
+      });
+      
+      Object.entries(countsDict).forEach(([pair, count]) => {
+        if (pair.length >= 2) {
+          const aa1 = pair[0].toUpperCase();
+          const aa2 = pair[1].toUpperCase();
+          
+          if (ALL_AMINO_ACIDS.includes(aa1)) {
+            pos1Distributions[groupName][aa1] += count;
+          }
+          if (ALL_AMINO_ACIDS.includes(aa2)) {
+            pos2Distributions[groupName][aa2] += count;
+          }
+        }
+      });
+    } catch (e) {
+      console.error('Error parsing counts for group', groupName, e);
+    }
+  });
+  
+  return { pos1: pos1Distributions, pos2: pos2Distributions };
+}
+
+
+// =============================================================================
+// AA Data Table Building
+// =============================================================================
+
+function buildAADataTable(groupData, positionLabel) {
+  const groupColors = getGroupColors();
+  const useCounts = aaDisplayMode === 'counts';
+  
+  // Calculate totals and build value matrix
+  const groupTotals = {};
+  groupNames.forEach(groupName => {
+    groupTotals[groupName] = 0;
+    if (groupData[groupName]) {
+      Object.values(groupData[groupName]).forEach(count => {
+        groupTotals[groupName] += count;
+      });
+    }
+  });
+  
+  const aaValueMatrix = {};
+  let maxPercent = 0;
+  ALL_AMINO_ACIDS.forEach(aa => {
+    aaValueMatrix[aa] = {};
+    groupNames.forEach(groupName => {
+      const count = groupData[groupName] ? (groupData[groupName][aa] || 0) : 0;
+      const total = groupTotals[groupName];
+      const percent = total > 0 ? (count / total) * 100 : 0;
+      aaValueMatrix[aa][groupName] = { count, percent };
+      maxPercent = Math.max(maxPercent, percent);
+    });
+  });
+  
+  // Build HTML
+  let html = '<div style="margin-bottom: 15px;">';
+  html += `<h4 style="margin: 10px 0; color: #555; font-size: 14px;">${positionLabel}</h4>`;
+  html += '<div class="aa-data-table-wrapper" style="display: block;">';
+  html += '<table class="aa-data-table">';
+  
+  // Extract ref position for axis label
+  const refMatch = positionLabel.match(/Ref:\s*([^)]+)/);
+  const refPos = refMatch ? refMatch[1].trim() : '?';
+  
+  // Table header - amino acids as columns
+  html += '<thead><tr><th>Group</th>';
+  html += `<th colspan="${ALL_AMINO_ACIDS.length}" style="text-align: center; font-size: 11px; font-weight: bold; color: #666; padding: 2px;">Amino Acid (Ref: ${refPos})</th></tr>`;
+  html += '<tr><th></th>';
+  ALL_AMINO_ACIDS.forEach(aa => {
+    html += `<th>${aa}</th>`;
+  });
+  html += '</tr></thead>';
+  
+  // Table body - one row per group
+  html += '<tbody>';
+  groupNames.forEach(groupName => {
+    html += '<tr>';
+    html += `<td class="group-col">${groupName}</td>`;
+    
+    ALL_AMINO_ACIDS.forEach(aa => {
+      const valueEntry = aaValueMatrix[aa][groupName];
+      const countText = valueEntry.count;
+      const percentText = valueEntry.percent.toFixed(1);
+      
+      // Calculate color intensity based on percentage
+      const intensity = maxPercent > 0 ? (valueEntry.percent / maxPercent) : 0;
+      const color = groupColors[groupName] || '#999';
+      // Create a semi-transparent version of the group color
+      const bgColor = intensity > 0 
+        ? `${color}${Math.round(0.1 * 255 + intensity * 0.5 * 255).toString(16).padStart(2, '0')}` 
+        : 'transparent';
+      
+      const displayValue = useCounts ? countText : `${percentText}%`;
+      html += `<td class="freq-cell" style="background-color: ${bgColor};" title="Count: ${countText}, Percent: ${percentText}%">${displayValue}</td>`;
+    });
+    
+    html += '</tr>';
+  });
+  
+  html += '</tbody>';
+  html += '</table>';
+  html += '</div></div>';
+  
+  return html;
+}
+
+
+// =============================================================================
+// AA Chart Building
+// =============================================================================
+
+function buildAAChart(groupData, positionLabel) {
+  const groupColors = getGroupColors();
+  const useCounts = aaDisplayMode === 'counts';
+  
+  // Calculate totals and values
+  const groupTotals = {};
+  let maxCount = 0;
+  
+  groupNames.forEach(groupName => {
+    const counts = groupData[groupName] || {};
+    let totalForGroup = 0;
+    Object.values(counts).forEach(value => {
+      const numericValue = Number(value) || 0;
+      maxCount = Math.max(maxCount, numericValue);
+      totalForGroup += numericValue;
+    });
+    groupTotals[groupName] = totalForGroup;
+  });
+  
+  let maxValue = useCounts ? Math.max(maxCount, 1) : 0;
+  const aaValueMatrix = {};
+  
+  ALL_AMINO_ACIDS.forEach(aa => {
+    aaValueMatrix[aa] = {};
+    groupNames.forEach(groupName => {
+      const count = (groupData[groupName] && groupData[groupName][aa]) || 0;
+      const total = groupTotals[groupName] || 0;
+      const percent = total > 0 ? (count / total) * 100 : 0;
+      const value = useCounts ? count : percent;
+      aaValueMatrix[aa][groupName] = { count, percent, value };
+      if (!useCounts) {
+        maxValue = Math.max(maxValue, value);
+      }
+    });
+  });
+  
+  // Build Y-axis
+  const yMax = useCounts ? Math.max(1, Math.ceil(maxValue)) : 100;
+  const divisions = useCounts ? 4 : 5;
+  
+  let yTicks = [];
+  for (let i = 0; i <= divisions; i++) {
+    yTicks.push(Math.round((yMax / divisions) * (divisions - i)));
+  }
+  yTicks = [...new Set(yTicks)].filter(t => t >= 0).sort((a, b) => b - a);
+  if (yTicks[0] !== yMax) yTicks.unshift(yMax);
+  if (yTicks[yTicks.length - 1] !== 0) yTicks.push(0);
+  
+  // Build HTML
+  let html = '<div style="margin-bottom: 15px;">';
+  html += `<h4 style="margin: 10px 0; color: #555; font-size: 14px;">${positionLabel}</h4>`;
+  html += '<div class="aa-chart-wrapper">';
+  
+  // Y-axis title
+  const yAxisLabel = useCounts ? 'Count' : 'Percentage';
+  html += `<div style="position: absolute; left: -5px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 12px; font-weight: bold; color: #555; white-space: nowrap;">${yAxisLabel}</div>`;
+  
+  // Y-axis
+  html += '<div class="aa-y-axis">';
+  yTicks.forEach(tick => {
+    const formattedTick = useCounts ? tick : `${tick}%`;
+    html += `<div class="aa-y-tick">${formattedTick}</div>`;
+  });
+  html += '</div>';
+  
+  // Chart bars
+  html += '<div class="aa-chart">';
+  const yScaleMax = yMax > 0 ? yMax : 1;
+  
+  ALL_AMINO_ACIDS.forEach(aa => {
+    html += '<div class="aa-bar-group">';
+    groupNames.forEach(groupName => {
+      const valueEntry = aaValueMatrix[aa][groupName];
+      const color = groupColors[groupName] || '#999';
+      const proportionalHeight = yScaleMax > 0 ? (valueEntry.value / yScaleMax) * 100 : 0;
+      const hasValue = valueEntry.value > 0;
+      const displayHeight = hasValue ? Math.max(proportionalHeight, useCounts ? 1 : 0.75) : 0.2;
+      const percentRounded = valueEntry.percent.toFixed(1);
+      html += `<div class="aa-bar-single" data-group="${groupName}" data-aa="${aa}" data-count="${valueEntry.count}" data-percent="${percentRounded}" style="height: ${displayHeight}%; background-color: ${color};"></div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  
+  // X-axis labels
+  html += '<div class="aa-x-labels">';
+  ALL_AMINO_ACIDS.forEach(aa => {
+    html += `<div class="aa-x-label">${aa}</div>`;
+  });
+  html += '</div>';
+  
+  // X-axis title with ref position
+  const refMatch = positionLabel.match(/Ref:\s*([^)]+)/);
+  const refPos = refMatch ? refMatch[1].trim() : '?';
+  html += `<div style="text-align: center; margin-top: 5px; font-size: 12px; font-weight: bold; color: #555; padding-left: 0;">Amino Acid (Ref: ${refPos})</div>`;
+  
+  html += '</div></div>';
+  
+  return html;
+}
+
+
+// =============================================================================
+// AA Visualization Display
+// =============================================================================
+
+function toggleAaDisplay(checkbox) {
+  aaDisplayMode = checkbox.checked ? 'Percentage' : 'counts';
+  if (selectedRow && selectedRow.data) {
+    showAADistribution(selectedRow.data);
+  }
+}
+
+function toggleViewMode(checkbox) {
+  viewMode = checkbox.checked ? 'table' : 'chart';
+  const viewLabelEl = document.getElementById('viewModeLabel');
+  if (viewLabelEl) {
+    viewLabelEl.textContent = viewMode === 'chart' ? 'Viewing Charts' : 'Viewing Table';
+  }
+  if (selectedRow && selectedRow.data) {
+    showAADistribution(selectedRow.data);
+  }
+}
+
+function showAADistribution(rowData) {
+  const container = document.getElementById('aaVisualization');
+  const contentDiv = document.getElementById('aaContent');
+  
+  container.style.display = 'block';
+  
+  // Parse positions
+  const [msaValue1, msaValue2] = parseTupleString(rowData.msa_index);
+  const [refValue1, refValue2] = parseTupleString(rowData.ref_index);
+  
+  // Update mode controls
+  const modeLabelEl = document.getElementById('aaModeLabel');
+  if (modeLabelEl) {
+    modeLabelEl.textContent = aaDisplayMode === 'counts' ? 'Viewing Counts' : 'Viewing Percentages (%)';
+  }
+  const modeCheckboxEl = document.getElementById('aaModeCheckbox');
+  if (modeCheckboxEl) {
+    modeCheckboxEl.checked = aaDisplayMode === 'Percentage';
+  }
+  
+  // Update view mode controls
+  const viewLabelEl = document.getElementById('viewModeLabel');
+  if (viewLabelEl) {
+    viewLabelEl.textContent = viewMode === 'chart' ? 'Viewing Charts' : 'Viewing Table';
+  }
+  const viewCheckboxEl = document.getElementById('viewModeCheckbox');
+  if (viewCheckboxEl) {
+    viewCheckboxEl.checked = viewMode === 'table';
+  }
+  
+  // Get distributions
+  const distributions = getGroupAADistributions(rowData);
+  const groupColors = getGroupColors();
+  
+  // Build visualization based on viewMode
+  let html = '';
+  if (viewMode === 'table') {
+    html += buildAADataTable(distributions.pos1, `Position 1 (MSA: ${msaValue1 || '—'}, Ref: ${refValue1 || '—'})`);
+    html += buildAADataTable(distributions.pos2, `Position 2 (MSA: ${msaValue2 || '—'}, Ref: ${refValue2 || '—'})`);
+  } else {
+    html += buildAAChart(distributions.pos1, `Position 1 (MSA: ${msaValue1 || '—'}, Ref: ${refValue1 || '—'})`);
+    html += buildAAChart(distributions.pos2, `Position 2 (MSA: ${msaValue2 || '—'}, Ref: ${refValue2 || '—'})`);
+  }  
+  // Add legend
+  html += '<div class="aa-legend">';
+  groupNames.forEach(groupName => {
+    const color = groupColors[groupName] || '#999';
+    html += `<div class="aa-legend-item"><div class="aa-legend-color" style="background-color: ${color};"></div><span>${groupName}</span></div>`;
+  });
+  html += '</div>';
+  
+  contentDiv.innerHTML = html;
+  
+  // Store for popup
+  window.currentMatrixData = { rowData, groupColors };
+}
+
+
+// =============================================================================
+// Pair Matrix Popup
+// =============================================================================
+
+function openPairMatrixPopup() {
+  if (!window.currentMatrixData) {
+    alert('No data available for pair matrix');
+    return;
+  }
+  
+  const { rowData, groupColors } = window.currentMatrixData;
+  
+  // Extract position information for title
+  const [msaValue1, msaValue2] = parseTupleString(rowData.msa_index);
+  const [refValue1, refValue2] = parseTupleString(rowData.ref_index);
+  const positionInfo = `Position Pair: MSA (${msaValue1 || '—'}, ${msaValue2 || '—'}) | Ref (${refValue1 || '—'}, ${refValue2 || '—'})`;
+  
+  const popup = window.open('', 'Pair Matrix', 'width=1200,height=700,scrollbars=yes,resizable=yes');
+  popup.document.write(POPUP_TEMPLATE);
+  
+  // Update the title in the popup to include position pair info
+  popup.addEventListener('load', function() {
+    const titleElement = popup.document.querySelector('h1');
+    if (titleElement) {
+      titleElement.textContent = `Amino Acid Pair Matrix - ${positionInfo}`;
+    }
+    // Create one matrix per group by default
+    popup.groupNames.forEach(groupName => {
+      addMatrixToPopup(popup, groupName);
+    });
+  });
+  
+  // Pass data to popup
+  popup.groupNames = groupNames;
+  popup.groupColors = groupColors;
+  popup.rowData = rowData;
+  popup.refPositions = [refValue1, refValue2];
+  popup.matrixIdCounter = 0;
+  
+  // Setup popup functions
+  popup.addMatrix = function() { addMatrixToPopup(popup); };
+  popup.removeMatrix = function(matrixId) {
+    const wrapper = popup.document.getElementById('matrix-wrapper-' + matrixId);
+    if (wrapper) wrapper.remove();
+  };
+  popup.onGroupChange = function(matrixId) {
+    const select = popup.document.getElementById('group-select-' + matrixId);
+    if (select) buildSingleMatrix(popup, matrixId, select.value);
+  };
+  
+  popup.document.close();
+}
+
+function addMatrixToPopup(popup, defaultGroup) {
+  const matrixId = popup.matrixIdCounter++;
+  const container = popup.document.getElementById('matricesContainer');
+  
+  // Create wrapper
+  const wrapper = popup.document.createElement('div');
+  wrapper.className = 'matrix-wrapper';
+  wrapper.id = 'matrix-wrapper-' + matrixId;
+  
+  // Create header
+  const header = popup.document.createElement('div');
+  header.className = 'matrix-header';
+  
+  const select = popup.document.createElement('select');
+  select.id = 'group-select-' + matrixId;
+  select.onchange = function() { popup.onGroupChange(matrixId); };
+  
+  popup.groupNames.forEach(groupName => {
+    const option = popup.document.createElement('option');
+    option.value = groupName;
+    option.textContent = 'Group: ' + groupName;
+    select.appendChild(option);
+  });
+  
+  // Set default group if provided
+  if (defaultGroup) {
+    select.value = defaultGroup;
+  }
+  
+  header.appendChild(select);
+  
+  // Add remove button to all matrices
+  const removeBtn = popup.document.createElement('button');
+  removeBtn.className = 'remove-btn';
+  removeBtn.textContent = 'Remove';
+  removeBtn.onclick = function() { popup.removeMatrix(matrixId); };
+  header.appendChild(removeBtn);
+  
+  wrapper.appendChild(header);
+  
+  // Get reference positions for axis labels
+  const [refValue1, refValue2] = popup.refPositions || ['?', '?'];
+  
+  // Create matrix container with labels
+  const matrixWithLabels = popup.document.createElement('div');
+  matrixWithLabels.className = 'matrix-with-labels';
+  
+  // Top axis label (Position 2)
+  const topLabel = popup.document.createElement('div');
+  topLabel.className = 'matrix-axis-label';
+  topLabel.textContent = `Ref: ${refValue2}`;
+  matrixWithLabels.appendChild(topLabel);
+  
+  // Matrix row (Y-axis label + matrix)
+  const matrixRow = popup.document.createElement('div');
+  matrixRow.className = 'matrix-row';
+  
+  const yLabel = popup.document.createElement('div');
+  yLabel.className = 'matrix-y-axis-label';
+  yLabel.textContent = `Ref: ${refValue1}`;
+  matrixRow.appendChild(yLabel);
+  
+  // Create matrix container
+  const matrixDiv = popup.document.createElement('div');
+  matrixDiv.className = 'pair-matrix';
+  matrixDiv.id = 'pair-matrix-' + matrixId;
+  matrixRow.appendChild(matrixDiv);
+  
+  matrixWithLabels.appendChild(matrixRow);
+  wrapper.appendChild(matrixWithLabels);
+  
+  container.appendChild(wrapper);
+  
+  // Build matrix with specified group or first group
+  const groupToUse = defaultGroup || popup.groupNames[0];
+  buildSingleMatrix(popup, matrixId, groupToUse);
+}
+
+function buildSingleMatrix(popup, matrixId, groupName) {
+  const doc = popup.document;
+  const matrixDiv = doc.getElementById('pair-matrix-' + matrixId);
+  const tooltip = doc.getElementById('pairTooltip');
+  
+  if (!matrixDiv) return;
+  
+  const groupColor = popup.groupColors[groupName] || '#999';
+  
+  // Parse pair data
+  const pairData = {};
+  const countsKey = groupName + '_counts';
+  const countsStr = popup.rowData[countsKey];
+  
+  if (countsStr) {
+    try {
+      const countsDict = eval('(' + countsStr.replace(/'/g, '"') + ')');
+      Object.entries(countsDict).forEach(([pair, count]) => {
+        if (pair.length >= 2) {
+          pairData[pair.substring(0, 2).toUpperCase()] = count;
+        }
+      });
+    } catch (e) {
+      console.error('Error parsing counts for matrix', e);
+    }
+  }
+  
+  const totalCount = Object.values(pairData).reduce((sum, count) => sum + count, 0);
+  const maxCount = Math.max(...Object.values(pairData), 1);
+  
+  matrixDiv.style.gridTemplateColumns = 'repeat(' + (ALL_AMINO_ACIDS.length + 1) + ', 24px)';
+  
+  // Build matrix HTML
+  let html = '<div class="pair-matrix-cell pair-matrix-label"></div>';
+  ALL_AMINO_ACIDS.forEach(aa => {
+    html += '<div class="pair-matrix-cell pair-matrix-label">' + aa + '</div>';
+  });
+  
+  ALL_AMINO_ACIDS.forEach((aa1, rowIdx) => {
+    html += '<div class="pair-matrix-cell pair-matrix-label">' + aa1 + '</div>';
+    
+    ALL_AMINO_ACIDS.forEach((aa2, colIdx) => {
+      const pairKey = aa1 + aa2;
+      const count = pairData[pairKey] || 0;
+      
+      if (count === 0) {
+        html += `<div class="pair-matrix-cell" style="background: #f5f5f5;" data-row="${rowIdx}" data-col="${colIdx}"></div>`;
+      } else {
+        const intensity = count / maxCount;
+        const rgb = hexToRgb(groupColor);
+        const lightness = 1 - (intensity * 0.7);
+        const bgColor = `rgb(${Math.round(rgb.r + (255 - rgb.r) * lightness)},${Math.round(rgb.g + (255 - rgb.g) * lightness)},${Math.round(rgb.b + (255 - rgb.b) * lightness)})`;
+        
+        const percentage = ((count / totalCount) * 100).toFixed(1);
+        const tooltipText = `Pair: ${pairKey}<br>Count: ${count}<br>Percentage: ${percentage}%`;
+        
+        html += `<div class="pair-matrix-cell" style="background: ${bgColor};" data-tooltip="${tooltipText.replace(/"/g, '&quot;')}" data-pair="${pairKey}" data-row="${rowIdx}" data-col="${colIdx}">${count}</div>`;
+      }
+    });
+  });
+  
+  matrixDiv.innerHTML = html;
+  
+  // Add synced hover handlers
+  matrixDiv.querySelectorAll('.pair-matrix-cell:not(.pair-matrix-label)').forEach(cell => {
+    cell.addEventListener('mouseenter', function(e) {
+      const row = this.getAttribute('data-row');
+      const col = this.getAttribute('data-col');
+      
+      if (row !== null && col !== null) {
+        let tooltipParts = [];
+        
+        doc.querySelectorAll('.pair-matrix').forEach(matrix => {
+          const matchingCell = matrix.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+          if (matchingCell) {
+            matchingCell.classList.add('cell-highlight');
+            
+            const cellTooltip = matchingCell.getAttribute('data-tooltip');
+            const matrixWrapper = matrix.closest('.matrix-wrapper');
+            const groupSelect = matrixWrapper ? matrixWrapper.querySelector('select') : null;
+            const groupName = groupSelect ? groupSelect.value : 'Unknown';
+            
+            if (cellTooltip) {
+              tooltipParts.push(`<strong style="color: #4CAF50;">${groupName}:</strong><br>${cellTooltip}`);
+            } else {
+              tooltipParts.push(`<strong style="color: #4CAF50;">${groupName}:</strong><br>Count: 0`);
+            }
+          }
+        });
+        
+        if (tooltipParts.length > 0) {
+          tooltip.innerHTML = tooltipParts.join('<hr style="margin: 6px 0; border: none; border-top: 1px solid #555;">');
+          tooltip.style.display = 'block';
+        }
+      }
+    });
+    
+    cell.addEventListener('mousemove', function(e) {
+      tooltip.style.left = (e.pageX + 10) + 'px';
+      tooltip.style.top = (e.pageY + 10) + 'px';
+    });
+    
+    cell.addEventListener('mouseleave', function() {
+      tooltip.style.display = 'none';
+      doc.querySelectorAll('.pair-matrix .cell-highlight').forEach(c => {
+        c.classList.remove('cell-highlight');
+      });
+    });
+  });
+}
+
+
+// =============================================================================
+// Table Display
+// =============================================================================
+
+function sortTable2D(columnKey) {
+  if (sortColumn === columnKey) {
+    sortAscending = !sortAscending;
+  } else {
+    sortColumn = columnKey;
+    sortAscending = true;
+  }
+  
+  displayedData.sort((a, b) => {
+    let valA = a[columnKey];
+    let valB = b[columnKey];
+    
+    // Handle null/undefined values
+    if (valA === null || valA === undefined) valA = -Infinity;
+    if (valB === null || valB === undefined) valB = -Infinity;
+    
+    // Handle string tuples (like msa_index and ref_index in 2D)
+    if (typeof valA === 'string' && valA.includes('(')) {
+      valA = valA.replace(/[()]/g, '');
+      valB = valB.replace(/[()]/g, '');
+    }
+    
+    if (valA < valB) return sortAscending ? -1 : 1;
+    if (valA > valB) return sortAscending ? 1 : -1;
+    return 0;
+  });
+  
+  updateTable(displayedData);
+}
+
+function sortTable2D(columnKey) {
+  if (sortColumn === columnKey) {
+    sortAscending = !sortAscending;
+  } else {
+    sortColumn = columnKey;
+    sortAscending = true;
+  }
+  
+  displayedData.sort((a, b) => {
+    let valA = a[columnKey];
+    let valB = b[columnKey];
+    
+    // Handle null/undefined values
+    if (valA === null || valA === undefined) valA = -Infinity;
+    if (valB === null || valB === undefined) valB = -Infinity;
+    
+    // Handle string tuples (like msa_index and ref_index in 2D)
+    if (typeof valA === 'string' && valA.includes('(')) {
+      valA = valA.replace(/[()]/g, '');
+      valB = valB.replace(/[()]/g, '');
+    }
+    
+    if (valA < valB) return sortAscending ? -1 : 1;
+    if (valA > valB) return sortAscending ? 1 : -1;
+    return 0;
+  });
+  
+  updateTable(displayedData);
+}
+
+function updateDisplay() {
+  const topN = parseInt(document.getElementById('topN').value) || 50;
+  displayedData = allData.slice(0, topN);
+  updateTable(displayedData);
+}
+
+function updateTable(data) {
+  const header = document.getElementById('tableHeader');
+  const body = document.getElementById('tableBody');
+  
+  if (data.length === 0) {
+    body.innerHTML = '<tr><td colspan="100">No data available</td></tr>';
+    return;
+  }
+  
+  // Filter out _counts columns
+  const allColumns = Object.keys(data[0]).filter(col => !col.endsWith('_counts'));
+  
+  // Format headers
+  const headerLabels = {
+    'msa_index': 'MSA Index',
+    'ref_index': 'Ref Index',
+    'score': 'Score',
+    'entropy': 'Entropy',
+    'entropy_pos1': 'Entropy Pos 1',
+    'entropy_pos2': 'Entropy Pos 2',
+    'entropy_pair': 'Entropy Pair'
+  };
+  
+  const displayHeaders = allColumns.map(col => {
+    const label = headerLabels[col] || col;
+    const arrow = sortColumn === col ? (sortAscending ? ' ▲' : ' ▼') : '';
+    return `<th style="cursor: pointer; user-select: none;" onclick="sortTable2D('${col}')">${label}${arrow}</th>`;
+  });
+  header.innerHTML = '<tr>' + displayHeaders.join('') + '</tr>';
+  
+  // Build rows
+  const rows = data.map((row, idx) => {
+    const cells = allColumns.map(col => {
+      const value = row[col];
+      
+      if (typeof value === 'number') {
+        return Number.isInteger(value) ? value : value.toFixed(3);
+      }
+      if (typeof value === 'string' && value.length > 100) {
+        return value.substring(0, 100) + '...';
+      }
+      return value || '-';
+    });
+    
+    return `<tr data-idx="${idx}">${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  });
+  
+  body.innerHTML = rows.join('');
+  
+  // Add click and double-click handlers
+  body.querySelectorAll('tr').forEach((tr, idx) => {
+    tr.addEventListener('click', function() {
+      if (selectedRow && selectedRow.element) {
+        selectedRow.element.classList.remove('selected');
+      }
+      
+      tr.classList.add('selected');
+      selectedRow = { element: tr, data: data[idx] };
+      showAADistribution(data[idx]);
+    });
+    
+    tr.addEventListener('dblclick', function() {
+      openPairMatrixPopup();
+    });
+  });
+}
+
+
+// =============================================================================
+// Download
+// =============================================================================
+
+function downloadCSV() {
+  if (!CSV_DATA) return;
+  
+  const blob = new Blob([CSV_DATA], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'groupsim_2d_scores.csv';
+  a.click();
+}
+
+
+// =============================================================================
+// Initialization
+// =============================================================================
+
+if (CSV_DATA) {
+  allData = parseCSV(CSV_DATA);
+  updateDisplay();
+}
+
+if (FASTA_CONTENT) {
+  fastaSequences = parseFASTA(FASTA_CONTENT);
+}
+</script>
+</body>
+</html>
