@@ -2,6 +2,7 @@ import xpbExampleUrl from "../../../examples/alignments/coevo/1XPB_aln.fasta?url
 import cbm9ExampleUrl from "../../../examples/alignments/groupsim/cbm9.ali?url";
 import { CancelledError, EngineClient } from "../engine/client";
 import type {
+  AlignmentReport,
   Backend,
   CoevoOptions,
   GroupSimOptions,
@@ -110,6 +111,25 @@ const coevo = {
   prepared: null as Prepared | null,
 };
 
+/** Show what the parser did with lower-case letters, and any warning. */
+function showAlignmentNote(id: string, report: AlignmentReport) {
+  const el = $(id);
+  const lines: string[] = [];
+  if (report.format === "a3m" || report.format === "a2m")
+    lines.push(`Read as ${report.format.toUpperCase()} (${report.reason}): removed ${report.removed_chars.toLocaleString()} insertion characters${report.removed_columns ? ` in ${report.removed_columns.toLocaleString()} columns` : ""}.`);
+  else if (report.lowercase_chars)
+    lines.push(`Treated ${report.lowercase_chars.toLocaleString()} lower-case letters as residues.`);
+  const ns = Object.entries(report.nonstandard);
+  if (ns.length) {
+    const total = ns.reduce((t, [, n]) => t + n, 0);
+    lines.push(`${total.toLocaleString()} non-standard character(s) treated as gaps (${ns.slice(0, 5).map(([c, n]) => `${c}: ${n.toLocaleString()}`).join(", ")}).`);
+  }
+  lines.push(...report.warnings);
+  el.innerHTML = lines.join(" ");
+  el.classList.toggle("warn", report.guessed || report.warnings.length > 0);
+  el.hidden = lines.length === 0;
+}
+
 function coevoOptions(): CoevoOptions {
   const sel = $<HTMLSelectElement>("coevo-ref");
   const o: CoevoOptions = {
@@ -124,6 +144,7 @@ function coevoOptions(): CoevoOptions {
     filterOnRef: checked("filter-on-ref"),
     generatePairwise: checked("generate-pairwise"),
     maxColumns: 1800,
+    lowercase: $<HTMLSelectElement>("coevo-lowercase").value as CoevoOptions["lowercase"],
   };
   const bad =
     !(o.gapCutoff > 0 && o.gapCutoff <= 0.9) ? "Gap cutoff must be greater than 0 and at most 0.9 (the CLI maximum)." :
@@ -144,10 +165,16 @@ async function loadCoevoText(text: string, name: string) {
   $<HTMLButtonElement>("coevo-run").disabled = true;
   setStatus("coevo", "Reading alignment…", 0);
   try {
-    const m = await engine.request<Extract<WorkerMessage, { type: "inspected" }>>({ type: "inspect", fasta: encoder.encode(text).buffer as ArrayBuffer });
+    const m = await engine.request<Extract<WorkerMessage, { type: "inspected" }>>({
+      type: "inspect",
+      fasta: encoder.encode(text).buffer as ArrayBuffer,
+      name,
+      lowercase: $<HTMLSelectElement>("coevo-lowercase").value as CoevoOptions["lowercase"],
+    });
     coevo.headers = m.headers;
     fillReferences("coevo-ref", m.headers);
     $("coevo-info").textContent = `${m.n.toLocaleString()} sequences · ${m.ncol.toLocaleString()} aligned columns`;
+    showAlignmentNote("coevo-alignment-note", m.alignment);
     $("coevo-engine").innerHTML = `<span aria-hidden="true">◉</span> ${m.engine.replace("CPU · ", "")}`;
     await preflight();
   } catch (error) {
@@ -171,6 +198,7 @@ async function preflight() {
     const m = await engine.request<Extract<WorkerMessage, { type: "prepared" }>>({
       type: "coevo-prepare",
       fasta: encoder.encode(coevo.text).buffer as ArrayBuffer,
+      name: coevo.name,
       options: o,
     });
     const p = (coevo.prepared = m.prepared);
@@ -194,6 +222,9 @@ async function preflight() {
   }
 }
 
+$("coevo-lowercase").addEventListener("change", () => {
+  if (coevo.text) loadCoevoText(coevo.text, coevo.name);
+});
 onFile("coevo-fasta", async (f) => loadCoevoText(await f.text(), f.name));
 $<HTMLTextAreaElement>("coevo-paste").addEventListener("change", (e) => {
   const t = (e.target as HTMLTextAreaElement).value;
@@ -237,6 +268,7 @@ $("coevo-run").addEventListener("click", async () => {
       {
         type: "coevo-run",
         fasta: encoder.encode(coevo.text).buffer as ArrayBuffer,
+        name: coevo.name,
         options,
         backend,
         structure: coevo.structure
@@ -257,7 +289,7 @@ $("coevo-run").addEventListener("click", async () => {
     const ref = options.reference;
     // Report templates (and inlined d3) are loaded on first use.
     const { coevoReport } = await import("../reports/bundle");
-    const report = coevoReport(r, coevo.text, coevo.structure?.name ?? null, ref);
+    const report = coevoReport(r, r.processedFasta, coevo.structure?.name ?? null, ref);
     const summary =
       `${r.prepared.n.toLocaleString()} sequences · ${r.prepared.l} modeled columns · N<sub>eff</sub> ${r.prepared.neff.toFixed(1)} · ` +
       `${r.contactCount.toLocaleString()} scored pairs · fit ${fmtTime(r.timings.fit)} on ${r.device ?? r.backend}`;
@@ -352,10 +384,16 @@ async function loadGsText(text: string, name: string) {
   gs.name = name;
   $("gs-file").textContent = `${name} · ${fmtBytes(text.length)}`;
   try {
-    const m = await engine.request<Extract<WorkerMessage, { type: "inspected" }>>({ type: "inspect", fasta: encoder.encode(text).buffer as ArrayBuffer });
+    const m = await engine.request<Extract<WorkerMessage, { type: "inspected" }>>({
+      type: "inspect",
+      fasta: encoder.encode(text).buffer as ArrayBuffer,
+      name,
+      lowercase: $<HTMLSelectElement>("gs-lowercase").value as GroupSimOptions["lowercase"],
+    });
     gs.headers = m.headers;
     fillReferences("gs-ref", m.headers);
     $("gs-info").textContent = `${m.n.toLocaleString()} sequences · ${m.ncol.toLocaleString()} aligned columns`;
+    showAlignmentNote("gs-alignment-note", m.alignment);
   } catch (error) {
     setStatus("gs", (error as Error).message, 0, true);
   }
@@ -368,6 +406,9 @@ function setGroups(groups: [string, string[]][]) {
   validateGroups();
 }
 
+$("gs-lowercase").addEventListener("change", () => {
+  if (gs.text) loadGsText(gs.text, gs.name);
+});
 onFile("gs-fasta", async (f) => loadGsText(await f.text(), f.name));
 onFile("gs-groups-file", async (f) => {
   try {
@@ -410,6 +451,7 @@ function gsOptions(): GroupSimOptions {
     refPositionsOnly: checked("gs-ref-only"),
     includeGaps: checked("gs-include-gaps"),
     skip2d: checked("gs-skip-2d"),
+    lowercase: $<HTMLSelectElement>("gs-lowercase").value as GroupSimOptions["lowercase"],
   };
 }
 
@@ -420,7 +462,7 @@ $("gs-run").addEventListener("click", async () => {
   const started = performance.now();
   try {
     const m = await engine.request<Extract<WorkerMessage, { type: "groupsim-result" }>>(
-      { type: "groupsim-run", fasta: encoder.encode(gs.text).buffer as ArrayBuffer, groups: currentGroups(), options: gsOptions() },
+      { type: "groupsim-run", fasta: encoder.encode(gs.text).buffer as ArrayBuffer, name: gs.name, groups: currentGroups(), options: gsOptions() },
       (msg) => {
         if (msg.type === "status") setStatus("gs", msg.message, 0.5);
       },
@@ -431,7 +473,7 @@ $("gs-run").addEventListener("click", async () => {
       `${r.groupNames.length} groups (${r.groupNames.join(", ")}) · ${r.rows1d.toLocaleString()} scored positions` +
       (r.rows2d !== undefined ? ` · ${r.rows2d.toLocaleString()} scored position pairs` : "");
     const { groupsimReport } = await import("../reports/bundle");
-    showResults("GroupSim reports", summary, [], groupsimReport(r, gs.text), null);
+    showResults("GroupSim reports", summary, [], groupsimReport(r, r.processedFasta), null);
   } catch (error) {
     if (error instanceof CancelledError) setStatus("gs", "Stopped.", 0);
     else setStatus("gs", (error as Error).message, 0, true);

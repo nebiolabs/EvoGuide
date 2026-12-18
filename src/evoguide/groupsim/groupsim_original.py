@@ -46,6 +46,8 @@ GroupSim Original (Capra & Singh 2008)
 import math
 from typing import Dict, List, Optional, Sequence
 
+from . import defaults
+
 
 AMINO_ACIDS: List[str] = [
     "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
@@ -271,12 +273,12 @@ def groupsim_original_scores(
     alignment: Sequence[str],
     gids_to_seqs: Dict[str, Sequence[int]],
     *,
-    group_gap_cutoff: float = 0.3,
-    column_gap_cutoff: float = 0.1,
+    group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF,
+    column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF,
     include_gaps_in_scoring: bool = False,
     map_scores_to_01: bool = False,
-    cons_win_len: int = 3,
-    lamb: float = 0.7,
+    cons_win_len: int = defaults.CONS_WIN_LEN,
+    lamb: float = defaults.LAMB,
     similarity_matrix: Sequence[Sequence[float]] = IDENT,
 ):
     """

@@ -87,7 +87,8 @@ def residue_label(residue, with_chain):
 def pairwise_distances(residues, min_sep=0):
     """Yield pairwise distances (i<j) between residues.
 
-    Distance is the minimum distance between all heavy-atom pairs. Labels carry
+    Distance is the minimum distance between all heavy-atom pairs; same-chain
+    pairs are kept when |Δresseq| >= ``min_sep``. Labels carry
     the chain ID (``A:V59``) when the residues span more than one chain, so
     residues with the same number on different chains stay distinct.
     """
@@ -98,7 +99,8 @@ def pairwise_distances(residues, min_sep=0):
         coords_i = ri["coords"]
         for j in range(i + 1, n):
             rj = residues[j]
-            if ri["chain"] == rj["chain"] and abs(ri["resseq"] - rj["resseq"]) <= min_sep:
+            # One min_sep rule everywhere: keep pairs at least min_sep apart.
+            if ri["chain"] == rj["chain"] and abs(ri["resseq"] - rj["resseq"]) < min_sep:
                 continue
 
             coords_j = rj["coords"]

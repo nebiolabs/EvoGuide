@@ -316,14 +316,16 @@ def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
     ref_seq : str
         Full-length reference sequence (may contain gaps).
     min_sep : int
-        Minimum sequence separation; closer pairs get score 0.
+        Minimum sequence separation; pairs closer than this are not scored.
 
     Returns
     -------
     dict
         ``positions``  list of {msaPos, refPos, refAA} for each column kept.
         ``alphabet``   amino acid alphabet string ("ARNDCQEGHILKMFPSTWYV").
-        ``scores``     list [L_ref][20][L_ref][20] of rounded z-scores.
+        ``scores``     list [L_ref][20][L_ref][20] of rounded z-scores; ``None``
+                       for a pair that was not scored (a self-pair, or closer
+                       than ``min_sep``).
         ``min_sep``    the min_sep value used (for client-side filtering).
     """
     AA_ALPHA = "ARNDCQEGHILKMFPSTWYV"
@@ -361,28 +363,39 @@ def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
     # extract ref-only W sub-tensor (L, 20, L, 20)
     w_ref = w[np.ix_(ref_indices, np.arange(ncat), ref_indices, np.arange(ncat))].copy()
 
-    # zero self-couplings
-    for k in range(L):
-        w_ref[k, :, k, :] = 0.0
-
-    # apply min_sep mask
+    # Which position pairs are scored at all: not a self-pair, and at least
+    # min_sep apart. Unscored pairs carry no coupling, so leaving their zeros in
+    # the statistics would shift every z-score (docs/cli-quirks.md C6).
     msa_pos = np.array([int(v_idx[ri]) for ri in ref_indices])
-    for i in range(L):
-        for j in range(L):
-            if abs(msa_pos[i] - msa_pos[j]) < min_sep:
-                w_ref[i, :, j, :] = 0.0
+    valid = np.abs(msa_pos[:, None] - msa_pos[None, :]) >= min_sep
+    np.fill_diagonal(valid, False)
 
-    # z-score normalisation 
-    flat = w_ref.ravel()
-    mean_w = float(flat.mean())
-    std_w = float(flat.std())
-    if std_w > 0:
-        zscore_4d = (w_ref - mean_w) / std_w
+    # Sums per (i, j) block, without materialising another L×20×L×20 array.
+    block_sum = np.einsum("iajb->ij", w_ref)
+    block_sq = np.einsum("iajb,iajb->ij", w_ref, w_ref)
+    count = int(valid.sum()) * ncat * ncat
+    if count > 0:
+        mean_w = float(block_sum[valid].sum()) / count
+        std_w = float(np.sqrt(max(0.0, float(block_sq[valid].sum()) / count - mean_w ** 2)))
     else:
-        zscore_4d = np.zeros_like(w_ref)
+        mean_w, std_w = 0.0, 0.0
 
+    if std_w > 0:
+        w_ref -= mean_w
+        w_ref /= std_w
+    else:
+        w_ref[:] = 0.0
+    np.round(w_ref, 3, out=w_ref)
 
-    scores_list = np.round(zscore_4d, 3).tolist()
+    # Unscored pairs are written as null rather than a number that looks real.
+    null_row = [None] * ncat
+    scores_list = [
+        [
+            [w_ref[x, a, y].tolist() if valid[x, y] else null_row for y in range(L)]
+            for a in range(ncat)
+        ]
+        for x in range(L)
+    ]
 
     return {
         "positions": positions_meta,
@@ -463,8 +476,11 @@ def run_gremlin_analysis(
     # Filter on reference if requested
     if filter_on_ref:
         original_ncol = msa['ncol']
-        # Find positions in v_idx where ref_seq has no gap
-        ref_no_gap_positions = [i for i in msa['v_idx'] if ref_seq[i] != '-']
+        # Keep columns the reference can model: not a gap, and not a non-standard
+        # character (X/B/Z...), which encodes as a gap anyway. Reference numbering
+        # below still counts those as residues, so residue numbers keep following
+        # the reference protein (docs/cli-quirks.md C2).
+        ref_no_gap_positions = [i for i in msa['v_idx'] if _aa2int(ref_seq[i]) != _a2n['-']]
         # Create mask for v_idx
         mask = np.isin(msa['v_idx'], ref_no_gap_positions)
         # Filter MSA
@@ -520,8 +536,9 @@ def run_gremlin_analysis(
     pd_mtx["zscore"] = pd_mtx["zscore"].round(6)
     
     # Filter by sequence separation and sort
+    # One min_sep rule everywhere: keep pairs at least min_sep columns apart.
     # Stable sort: tied z-scores keep column-pair order (as in the browser engine).
-    top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) > min_sep].sort_values(
+    top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) >= min_sep].sort_values(
         "zscore", ascending=False, kind="stable"
     )
     

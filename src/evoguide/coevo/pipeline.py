@@ -29,7 +29,7 @@ from .html_generators import (
     generate_single_site_dashboard,
 )
 from .distances import parse_pdb_file, write_csv as write_distances_csv
-from ..fasta import read_fasta
+from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
 
 # Columns kept at higher gap cutoffs are too gappy to give reliable coevolution scores.
 MAX_GAP_CUTOFF = 0.9
@@ -104,14 +104,27 @@ def run_pipeline(args):
     fasta_path = Path(args.fasta).resolve()
     if not fasta_path.exists():
         raise FileNotFoundError(f"FASTA file not found: {fasta_path}")
-    # Fail early on malformed input (blank-line, duplicate-header and length checks).
-    read_fasta(fasta_path)
 
     output_dir = Path(args.outdir).resolve() if args.outdir else Path("report").resolve()
     data_dir = output_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
+
+    # Parse once, here, and let every analysis and report below read the processed
+    # alignment, so column numbering cannot differ between them.
+    parsed = read_alignment(fasta_path, lowercase=getattr(args, "lowercase", "auto"))
+    report = parsed.report
+    print(report.summary())
+    for message in report.warnings:
+        print(f"Warning: {message}", file=sys.stderr)
+
     fasta_copy = data_dir / "alignment.fasta"
-    shutil.copy2(fasta_path, fasta_copy)
+    write_fasta(fasta_copy, parsed.headers, parsed.sequences)
+    if report.format != "plain":
+        # Keep the file as supplied next to the processed one.
+        shutil.copy2(fasta_path, data_dir / "alignment_original.fasta")
+    (data_dir / "alignment_summary.json").write_text(
+        json.dumps(report.to_dict(), indent=1), encoding="utf-8"
+    )
     fasta_text = fasta_copy.read_text(encoding="utf-8")
 
     # ---- Run GREMLIN coevolution analysis ----
@@ -120,7 +133,7 @@ def run_pipeline(args):
 
     try:
         contacts_df, gremlin_mrf = run_gremlin_analysis(
-            fasta_path=str(fasta_path),
+            fasta_path=str(fasta_copy),
             gap_cutoff=args.gap_cutoff,
             eff_cutoff=args.eff_cutoff,
             lam_v=args.lam_v,
@@ -195,11 +208,12 @@ def run_pipeline(args):
         print("Generating pair table")
 
         _, pair_paths = process_fasta_to_pair_tables(
-            fasta_path=fasta_path,
+            fasta_path=fasta_copy,
             output_dir=data_dir,
             prefix="pairs",
             gap_cutoff=args.gap_cutoff,
             ref_name=args.ref_name,
+            filter_on_ref=args.filter_on_ref,
         )
 
         csv_tables = {
@@ -208,8 +222,7 @@ def run_pipeline(args):
             "excludeBoth": read_csv_rows(pair_paths.fully_filtered),
         }
 
-        fasta_headers, fasta_sequences = read_fasta(fasta_copy)
-        fasta_payload = {"headers": fasta_headers, "sequences": fasta_sequences}
+        fasta_payload = {"headers": parsed.headers, "sequences": parsed.sequences}
 
         pairs_template = THIS_DIR / "templates" / "pair_template.html"
 
@@ -235,7 +248,7 @@ def run_pipeline(args):
     couplings_json_text = None
 
     try:
-        headers, seqs = parse_fasta(str(fasta_path))
+        headers, seqs = parse_fasta(str(fasta_copy))
         ref_seq = seqs[0]
         if args.ref_name:
             try:
@@ -249,7 +262,7 @@ def run_pipeline(args):
         gremlin_couplings = extract_gremlin_couplings(
             mrf=gremlin_mrf,
             ref_seq=ref_seq,
-            min_sep=max(1, args.min_sep),
+            min_sep=args.min_sep,
         )
         L = len(gremlin_couplings['positions'])
 
@@ -375,6 +388,10 @@ def build_parser():
                         help="Chain to use from structure file ('all' for every chain)")
     parser.add_argument("--structure-min-sep", type=int, default=0,
                         help="Minimum sequence separation for structure distance pairs")
+    parser.add_argument("--lowercase", choices=list(LOWERCASE_POLICIES), default="auto",
+                        help="What lower-case letters and '.' mean: 'insert' removes them as "
+                             "insertions relative to the query (A3M/A2M), 'residue' upper-cases "
+                             "them, 'auto' works it out from the file")
     parser.add_argument("--config", type=Path,
                         help="JSON config file with analysis parameters (secure method - prevents injection)")
     parser.add_argument("--generate-pairwise", action="store_true",
@@ -414,7 +431,7 @@ def main():
         float_keys = ("gap_cutoff", "eff_cutoff", "lam_v", "lam_w", "opt_rate")
         int_keys = ("opt_iter", "min_sep", "structure_min_sep")
         bool_keys = ("generate_pairwise", "filter_on_ref")
-        str_keys = ("ref_name", "structure_chain")
+        str_keys = ("ref_name", "structure_chain", "lowercase")
 
         for key in float_keys:
             if key in config_data:

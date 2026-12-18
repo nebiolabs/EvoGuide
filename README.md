@@ -135,6 +135,34 @@ columns. See the [web app guide](webapp/README.md) for usage, development and
 GitHub Pages deployment, and [docs/cli-quirks.md](docs/cli-quirks.md) for CLI
 behaviours the port reproduces.
 
+## Alignment input
+
+Alignments are aligned FASTA with unique sequence names. Blank lines and
+whitespace inside sequence lines are ignored.
+
+Lower-case letters mean different things depending on where an alignment came
+from, so `--lowercase` (on both tools) says what to do with them and with `.`:
+
+| Value | Meaning |
+| --- | --- |
+| `auto` (default) | Work it out from the file (see below). |
+| `insert` | Insertions relative to the query, as in A3M and A2M: remove them. |
+| `residue` | Ordinary residues written in lower case, as in alignments from MAFFT or Clustal: upper-case them. `.` becomes a gap. |
+
+`auto` reads a file as A3M or A2M when the name ends in `.a3m`/`.a2m`, when rows
+of unequal length line up once lower-case letters and `.` are removed, or when
+every column holding a lower-case letter or `.` holds only those (A2M insert
+columns). Given lower-case letters and nothing else to go on, it treats them as
+residues and warns, so an alignment is never quietly read the wrong way.
+
+What was done is printed when the tool runs, saved to
+`data/alignment_summary.json`, and shown in the web app. The alignment actually
+analysed is written to `data/alignment.fasta`; when insertions were removed, the
+file as supplied is kept beside it as `data/alignment_original.fasta`.
+
+Characters outside `ARNDCQEGHILKMFPSTWYV-` (X, B, Z and so on) are treated as
+gaps by every analysis, and counted in the same summary.
+
 ## Coevolution
 
 Analyze an alignment and write the report to `coevo_results`:
@@ -157,8 +185,6 @@ Use `--structure-chain all` to include every chain; residue labels then carry
 the chain ID (`A:V59`). Structure files can be `.pdb`, `.ent`, `.cif` or
 `.mmcif`.
 
-Alignments must be aligned FASTA with unique sequence names and sequences of
-equal length. Blank lines and whitespace inside sequence lines are ignored.
 
 ## GroupSim
 

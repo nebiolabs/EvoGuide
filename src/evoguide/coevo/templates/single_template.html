@@ -1149,7 +1149,10 @@ input[type="file"] {
       for (let j = 0; j < positions.length; j++) {
         for (let b = 0; b < alphabet.length; b++) {
           const s = scoreRow[j][b];
-          if (s === 0 && j === posIdx) continue; // skip self-couplings
+          // Unscored pairs: self-couplings, and pairs closer than min_sep. The
+          // CLI writes these as null, the in-app engine as NaN.
+          if (j === posIdx) continue;
+          if (s === null || !Number.isFinite(s)) continue;
           gremlinResults.push({
             position: positions[j].msaPos,
             refPos: positions[j].refPos,

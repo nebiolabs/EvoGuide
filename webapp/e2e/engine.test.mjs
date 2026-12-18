@@ -38,10 +38,33 @@ test("GroupSim groups can be set from JS (e.g. parsed spreadsheets)", () => {
 
 test("pair tables match the CLI", () => {
   const job = new wasm.CoevoJob(bytes("pairs/input.fasta"));
-  const [all, pf, ff] = job.pairTables(0.5);
+  const [all, pf, ff] = job.pairTables(0.5, undefined, true);
   assert.deepEqual(sortedRows(all), sortedRows(read("pairs/pairs_pairs_all_nonref.csv")));
   assert.deepEqual(sortedRows(pf), sortedRows(read("pairs/pairs_pairs_position_filtered.csv")));
   assert.deepEqual(sortedRows(ff), sortedRows(read("pairs/pairs_pairs_fully_filtered.csv")));
+});
+
+test("lower-case handling matches the CLI", () => {
+  // The same alignment as A3M and as A2M must give the same processed alignment.
+  const a3m = new wasm.CoevoJob(bytes("alignment/inserts.a3m"), "auto", "inserts.a3m");
+  const a2m = new wasm.CoevoJob(bytes("alignment/inserts.a2m"), "auto", "inserts.a2m");
+  assert.equal(a3m.processedFasta, read("alignment/expected_inserts_a3m.fasta"));
+  assert.equal(a2m.processedFasta, read("alignment/expected_inserts_a2m.fasta"));
+  assert.equal(a3m.processedFasta, a2m.processedFasta);
+  for (const [job, file] of [[a3m, "a3m"], [a2m, "a2m"]]) {
+    const got = JSON.parse(job.alignmentReport);
+    const want = JSON.parse(read(`alignment/expected_inserts_${file}.json`));
+    for (const k of ["format", "policy", "n_columns", "removed_chars", "removed_columns", "guessed"])
+      assert.deepEqual(got[k], want[k], `${file}: ${k}`);
+  }
+  // Ambiguous lower case is kept as residues, and says so.
+  const plain = new wasm.CoevoJob(bytes("alignment/lowercase.fasta"), "auto", "lowercase.fasta");
+  const report = JSON.parse(plain.alignmentReport);
+  assert.equal(report.format, "plain");
+  assert.ok(report.guessed && report.warnings.length === 1);
+  assert.equal(plain.processedFasta, read("alignment/expected_lowercase_fasta.fasta"));
+  // Reading an A3M as plain residues cannot work, and is refused.
+  assert.throws(() => new wasm.CoevoJob(bytes("alignment/inserts.a3m"), "residue", "inserts.a3m"), /same length/);
 });
 
 test("structure distances match the CLI", () => {

@@ -134,7 +134,7 @@ fn cmd_pairs(a: &[String]) {
     let aln = parse_fasta(&std::fs::read(&a[0]).unwrap()).unwrap();
     let gap: f64 = a.get(2).map(|g| g.parse().unwrap()).unwrap_or(0.5);
     let t0 = Instant::now();
-    let t = pair_tables(&aln, gap, 0);
+    let t = pair_tables(&aln, gap, 0, true);
     eprintln!(
         "{} pair rows in {:.2}s",
         t.rows.len(),

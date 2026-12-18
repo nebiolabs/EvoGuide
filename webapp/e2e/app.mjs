@@ -48,6 +48,28 @@ try {
   await page.click("#coevo-demo");
   await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
   console.log("preflight:", (await page.textContent("#coevo-preflight")).trim());
+  // The 1XPB demo has 42 X characters, which the analyses treat as gaps.
+  check(/non-standard/.test(await page.textContent("#coevo-alignment-note")), "alignment note reports non-standard characters");
+
+  // Lower-case handling: paste an A3M-style alignment (ragged, lower-case
+  // insertions) and check it is detected, then that the override is obeyed.
+  const a3m = ">q\nMKVLAT\n>h1\nMKqwVLAT\n>h2\nMK-LAT\n";
+  await page.$eval("#coevo-paste", (el, text) => {
+    el.closest("details")?.setAttribute("open", "");   // the paste box starts collapsed
+    el.value = text;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, a3m);
+  await page.waitForFunction(() => /A3M|lower-case/.test(document.getElementById("coevo-alignment-note").textContent), null, { timeout: 30_000, polling: 200 });
+  check(/A3M/.test(await page.textContent("#coevo-alignment-note")), `A3M detected: ${(await page.textContent("#coevo-alignment-note")).trim()}`);
+  check(/6 aligned columns/.test(await page.textContent("#coevo-info")), `insertions removed: ${(await page.textContent("#coevo-info")).trim()}`);
+  await page.selectOption("#coevo-lowercase", "residue");
+  await page.waitForFunction(() => document.getElementById("coevo-status").classList.contains("error"), null, { timeout: 30_000, polling: 200 });
+  check(/same length/.test(await page.textContent("#coevo-status")), "reading A3M as residues is refused with a clear message");
+  await page.selectOption("#coevo-lowercase", "auto");
+
+  // Back to the demo alignment for the rest of the run.
+  await page.click("#coevo-demo");
+  await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
   await page.check("#generate-pairwise");
   const structure = arg("structure");
   if (structure) {

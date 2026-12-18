@@ -1,0 +1,18 @@
+{
+ "n_sequences": 6,
+ "n_columns": 40,
+ "policy": "residue",
+ "requested": "auto",
+ "format": "plain",
+ "reason": "no insert markers",
+ "guessed": true,
+ "lowercase_chars": 36,
+ "dot_chars": 0,
+ "removed_columns": 0,
+ "removed_chars": 0,
+ "nonstandard": {},
+ "warnings": [
+  "36 lower-case letters were found but nothing says whether they mark insertions; treating them as residues (upper-cased). Pass --lowercase insert if this alignment is A3M/A2M-style."
+ ],
+ "summary": "Treated 36 lower-case letters as residues (upper-cased).\nAlignment: 6 sequences x 40 columns."
+}

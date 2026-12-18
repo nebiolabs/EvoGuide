@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 from evoguide.coevo.csv_pair_processor import process_fasta_to_pair_tables
+from evoguide.fasta import read_alignment
 from evoguide.coevo.distances import parse_pdb_file, write_csv as write_distances
 from evoguide.groupsim.groupsim_adapter import MSA, score_1d, score_2d
 from evoguide.groupsim.parse_groups_file import parse_groups_file
@@ -126,7 +127,12 @@ def pairs_fixtures():
             s = s[:5] + s[5].lower() + "X" + s[7:]
         lines += [h, s]
     (out / "input.fasta").write_text("\n".join(lines) + "\n")
+    # Default: gap filter + reference filter, as the coevolution analysis filters.
     process_fasta_to_pair_tables(out / "input.fasta", out, prefix="pairs", gap_cutoff=0.5)
+    # Gap filter only (--no-filter-on-ref), which keeps reference-gap columns and
+    # so exercises the blank ref_i/ref_j.
+    process_fasta_to_pair_tables(out / "input.fasta", out, prefix="pairs_nofilt", gap_cutoff=0.5,
+                                 filter_on_ref=False)
     # Non-first reference (the record with the lowercase residue and the X).
     process_fasta_to_pair_tables(out / "input.fasta", out, prefix="pairs_ref3", gap_cutoff=0.5,
                                  ref_name=records[3][0][1:].strip())
@@ -205,7 +211,53 @@ def structure_fixtures():
                 write_distances(residues, out / f"expected_{ext}_{label}_sep{min_sep}.csv", min_sep=min_sep)
 
 
+def alignment_fixtures():
+    """Lower-case handling: plain FASTA, A3M (ragged) and A2M (insert columns)."""
+    out = OUT / "alignment"
+    out.mkdir(parents=True, exist_ok=True)
+    names, seqs = [], []
+    with open(ROOT / "examples/alignments/groupsim/cbm9.ali") as fh:
+        cur = None
+        for line in fh:
+            line = line.rstrip()
+            if line.startswith(">"):
+                names.append(line[1:].strip()); seqs.append(""); cur = len(seqs) - 1
+            elif line:
+                seqs[cur] += line
+    names, seqs = names[:6], [s[:40] for s in seqs[:6]]
+
+    # A3M: lower-case insertions, not padded, so rows differ in length.
+    a3m = []
+    for k, (n, s) in enumerate(zip(names, seqs)):
+        ins = "" if k == 0 else ("qw" if k % 2 else "p")
+        a3m += [f">{n}", s[:10] + ins + s[10:]]
+    (out / "inserts.a3m").write_text("\n".join(a3m) + "\n")
+
+    # A2M: the same insertions, padded with "." so rows stay equal length.
+    a2m = []
+    for k, (n, s) in enumerate(zip(names, seqs)):
+        ins = ".." if k == 0 else ("qw" if k % 2 else "p.")
+        a2m += [f">{n}", s[:10] + ins + s[10:]]
+    (out / "inserts.a2m").write_text("\n".join(a2m) + "\n")
+
+    # Plain FASTA with lower-case letters and no insert markers: ambiguous, so
+    # the parser upper-cases them and says so.
+    plain = []
+    for k, (n, s) in enumerate(zip(names, seqs)):
+        plain += [f">{n}", s.lower() if k == 2 else s]
+    (out / "lowercase.fasta").write_text("\n".join(plain) + "\n")
+
+    for name in ("inserts.a3m", "inserts.a2m", "lowercase.fasta"):
+        parsed = read_alignment(out / name)
+        stem = name.replace(".", "_")
+        (out / f"expected_{stem}.fasta").write_text(
+            "".join(f">{h}\n{q}\n" for h, q in zip(parsed.headers, parsed.sequences))
+        )
+        (out / f"expected_{stem}.json").write_text(json.dumps(parsed.report.to_dict(), indent=1))
+
+
 if __name__ == "__main__":
+    alignment_fixtures()
     groupsim_fixtures()
     pairs_fixtures()
     structure_fixtures()

@@ -1,7 +1,7 @@
 //! JavaScript bindings for the EvoGuide engine.
 
 use evoguide_core::coevo::{self, CoevoOptions, CoevoResult};
-use evoguide_core::fasta::{parse_fasta, Alignment};
+use evoguide_core::fasta::{parse_alignment, Alignment, AlignmentReport, Lowercase};
 use evoguide_core::gremlin::{self, estimate_bytes, estimate_macs_per_iteration};
 use evoguide_core::groupsim::{self, GroupSimOptions, GsMsa, Matrix, Method};
 use evoguide_core::msa::ModelMsa;
@@ -29,20 +29,45 @@ pub struct CoevoJob {
     opts: CoevoOptions,
     prepared: Option<(usize, ModelMsa)>,
     result: Option<CoevoResult>,
+    report: AlignmentReport,
 }
 
 #[wasm_bindgen]
 impl CoevoJob {
-    /// Parse an aligned FASTA file.
+    /// Parse an aligned FASTA file. `lowercase` is "auto" (default), "insert" or
+    /// "residue"; `fileName` is used only to spot .a3m / .a2m extensions.
     #[wasm_bindgen(constructor)]
-    pub fn new(fasta: &[u8]) -> Result<CoevoJob, JsError> {
-        let aln = parse_fasta(fasta).map_err(js_err)?;
+    pub fn new(
+        fasta: &[u8],
+        lowercase: Option<String>,
+        file_name: Option<String>,
+    ) -> Result<CoevoJob, JsError> {
+        let policy = match lowercase {
+            Some(ref name) => Lowercase::from_name(name).map_err(js_err)?,
+            None => Lowercase::Auto,
+        };
+        let (aln, report) =
+            parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
         Ok(CoevoJob {
             aln,
             opts: CoevoOptions::default(),
             prepared: None,
             result: None,
+            report,
         })
+    }
+
+    /// How the alignment was read, as JSON (see `AlignmentReport`).
+    #[wasm_bindgen(getter, js_name = alignmentReport)]
+    pub fn alignment_report(&self) -> String {
+        self.report.to_json()
+    }
+
+    /// The alignment as analysed, after any insertion columns were removed. This
+    /// is what reports should embed, so their column numbering matches the scores.
+    #[wasm_bindgen(getter, js_name = processedFasta)]
+    pub fn processed_fasta(&self) -> String {
+        self.aln.to_fasta()
     }
 
     #[wasm_bindgen(getter, js_name = nSequences)]
@@ -303,16 +328,18 @@ impl CoevoJob {
 
     // ---- Pair tables (csv_pair_processor) ---------------------------------
 
-    /// `[all_nonref, position_filtered, fully_filtered]` CSVs for gap-filtered columns.
+    /// `[all_nonref, position_filtered, fully_filtered]` CSVs. Columns are filtered
+    /// exactly as the coevolution analysis filters them.
     /// `reference`: header, or undefined for the first sequence.
     #[wasm_bindgen(js_name = pairTables)]
     pub fn pair_tables(
         &self,
         gap_cutoff: f64,
         reference: Option<String>,
+        filter_on_ref: bool,
     ) -> Result<Vec<String>, JsError> {
         let reference = coevo::resolve_reference(&self.aln, reference.as_deref()).map_err(js_err)?;
-        let t = pair_tables(&self.aln, gap_cutoff, reference);
+        let t = pair_tables(&self.aln, gap_cutoff, reference, filter_on_ref);
         Ok(vec![
             t.to_csv(PairTable::AllNonref),
             t.to_csv(PairTable::PositionFiltered),
@@ -446,17 +473,42 @@ impl GroupSimConfig {
 pub struct GroupSimJob {
     msa: GsMsa,
     groups: Vec<(String, Vec<String>)>,
+    processed_fasta: String,
+    report: AlignmentReport,
 }
 
 #[wasm_bindgen]
 impl GroupSimJob {
     #[wasm_bindgen(constructor)]
-    pub fn new(fasta: &[u8]) -> Result<GroupSimJob, JsError> {
-        let aln = parse_fasta(fasta).map_err(js_err)?;
+    pub fn new(
+        fasta: &[u8],
+        lowercase: Option<String>,
+        file_name: Option<String>,
+    ) -> Result<GroupSimJob, JsError> {
+        let policy = match lowercase {
+            Some(ref name) => Lowercase::from_name(name).map_err(js_err)?,
+            None => Lowercase::Auto,
+        };
+        let (aln, report) =
+            parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
         Ok(GroupSimJob {
             msa: GsMsa::new(&aln),
             groups: Vec::new(),
+            processed_fasta: aln.to_fasta(),
+            report,
         })
+    }
+
+    /// How the alignment was read, as JSON (see `AlignmentReport`).
+    #[wasm_bindgen(getter, js_name = alignmentReport)]
+    pub fn alignment_report(&self) -> String {
+        self.report.to_json()
+    }
+
+    /// The alignment as analysed, after any insertion columns were removed.
+    #[wasm_bindgen(getter, js_name = processedFasta)]
+    pub fn processed_fasta(&self) -> String {
+        self.processed_fasta.clone()
     }
 
     pub fn headers(&self) -> Vec<String> {

@@ -34,16 +34,19 @@ export class CouplingStore {
     return (p * (2 * this.l - p - 1)) / 2 + (q - p - 1);
   }
 
-  /** z-scored coupling between reference positions x, y for residues a, b. */
+  /**
+   * z-scored coupling between reference positions x, y for residues a, b, or NaN
+   * for a pair that was not scored (a self-pair, or closer than minSep). The
+   * CLI's JSON writes those as null; the dashboard skips both.
+   */
   z(x: number, a: number, y: number, b: number): number {
     const { msaPos, modelIndex, minSep, mean, std, wTmp } = this.c;
+    if (x === y || Math.abs(msaPos[x] - msaPos[y]) < minSep) return NaN;
+    const i = modelIndex[x];
+    const j = modelIndex[y];
     let w = 0;
-    if (x !== y && Math.abs(msaPos[x] - msaPos[y]) >= minSep) {
-      const i = modelIndex[x];
-      const j = modelIndex[y];
-      if (i < j) w = 2 * wTmp[this.blk(i, j) * 400 + a * 20 + b];
-      else if (i > j) w = 2 * wTmp[this.blk(j, i) * 400 + b * 20 + a];
-    }
+    if (i < j) w = 2 * wTmp[this.blk(i, j) * 400 + a * 20 + b];
+    else if (i > j) w = 2 * wTmp[this.blk(j, i) * 400 + b * 20 + a];
     return std > 0 ? (w - mean) / std : 0;
   }
 

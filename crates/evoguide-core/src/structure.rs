@@ -355,7 +355,7 @@ pub fn parse_structure(
 }
 
 /// `structure_distances.csv`: minimum heavy-atom distance for residue pairs i < j,
-/// skipping same-chain pairs with |Δresseq| ≤ `min_sep`. Labels are `V59`, or
+/// keeping same-chain pairs with |Δresseq| >= `min_sep`. Labels are `V59`, or
 /// `A:V59` when the residues span more than one chain.
 pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
     use rayon::prelude::*;
@@ -374,7 +374,8 @@ pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
             let ri = &residues[i];
             (i + 1..n).filter_map(move |j| {
                 let rj = &residues[j];
-                if ri.chain == rj.chain && (ri.resseq - rj.resseq).abs() <= min_sep {
+                // One rule everywhere: keep pairs at least `min_sep` apart.
+                if ri.chain == rj.chain && (ri.resseq - rj.resseq).abs() < min_sep {
                     return None;
                 }
                 let mut best = f64::INFINITY;

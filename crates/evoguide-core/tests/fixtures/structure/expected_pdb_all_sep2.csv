@@ -1,4 +1,5 @@
 distance,residue_i,residue_j
+5.775,A:G1,A:K3
 10.013,A:G1,A:S4
 13.296,A:G1,A:W5
 17.628,A:G1,A:E6
@@ -8,6 +9,7 @@ distance,residue_i,residue_j
 18.397,A:G1,B:W4
 25.559,A:G1,B:E5
 26.800,A:G1,B:L6
+5.295,A:A2,A:S4
 8.009,A:A2,A:W5
 12.002,A:A2,A:E6
 2.626,A:A2,B:A1
@@ -16,6 +18,7 @@ distance,residue_i,residue_j
 12.771,A:A2,B:W4
 20.268,A:A2,B:E5
 20.817,A:A2,B:L6
+3.943,A:K3,A:W5
 9.136,A:K3,A:E6
 1.408,A:K3,B:A1
 3.003,A:K3,B:K2
@@ -23,6 +26,7 @@ distance,residue_i,residue_j
 9.663,A:K3,B:W4
 15.921,A:K3,B:E5
 17.889,A:K3,B:L6
+3.422,A:S4,A:E6
 0.650,A:S4,B:A1
 1.770,A:S4,B:K2
 1.963,A:S4,B:S3
@@ -41,9 +45,13 @@ distance,residue_i,residue_j
 0.949,A:E6,B:W4
 5.393,A:E6,B:E5
 5.886,A:E6,B:L6
+4.701,B:A1,B:S3
 7.858,B:A1,B:W4
 14.127,B:A1,B:E5
 16.180,B:A1,B:L6
+3.282,B:K2,B:W4
 10.318,B:K2,B:E5
 11.861,B:K2,B:L6
+5.986,B:S3,B:E5
 8.710,B:S3,B:L6
+5.493,B:W4,B:L6

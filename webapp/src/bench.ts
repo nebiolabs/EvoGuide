@@ -31,7 +31,7 @@ $("run").addEventListener("click", async () => {
         type: "coevo-run",
         backend,
         fasta: await file.arrayBuffer(),
-        options: { reference: null, gapCutoff: 0.5, effCutoff: 0.9, filterOnRef: true, lamV: 0.01, lamW: 0.01, iterations, learningRate: 1.0, minSep: 0, maxColumns: 1800, generatePairwise: false },
+        options: { reference: null, gapCutoff: 0.5, effCutoff: 0.9, filterOnRef: true, lamV: 0.01, lamW: 0.01, iterations, learningRate: 1.0, minSep: 0, maxColumns: 1800, generatePairwise: false, lowercase: "auto" },
       },
       (msg) => {
         state.messages.push(msg);

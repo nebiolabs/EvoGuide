@@ -46,7 +46,7 @@
           <label class="file-picker" data-drop="coevo-fasta">
             <span class="file-icon" aria-hidden="true">↑</span>
             <span><strong>Choose an aligned FASTA file</strong><small>or drop it here · any size your memory allows</small></span>
-            <input id="coevo-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.txt">
+            <input id="coevo-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.a2m,.a3m,.txt">
           </label>
           <p id="coevo-file" class="file-name">No file selected</p>
           <details class="paste">
@@ -57,7 +57,16 @@
             <label class="field-label" for="coevo-ref">Reference sequence <small>--ref-name</small></label>
             <select id="coevo-ref" disabled><option>Load an alignment first</option></select>
           </div>
+          <div class="field-row">
+            <label class="field-label" for="coevo-lowercase">Lower-case letters <small>--lowercase</small></label>
+            <select id="coevo-lowercase">
+              <option value="auto" selected>Detect automatically</option>
+              <option value="insert">Insertions (A3M/A2M) — remove them</option>
+              <option value="residue">Residues — upper-case them</option>
+            </select>
+          </div>
           <p id="coevo-info" class="hint">Unrecognized characters are treated as gaps.</p>
+          <p id="coevo-alignment-note" class="hint" hidden></p>
 
           <p class="field-label sub-heading">Structure (optional) <small>--structure</small></p>
           <label class="file-picker compact" data-drop="coevo-structure">
@@ -131,14 +140,23 @@
           <label class="file-picker" data-drop="gs-fasta">
             <span class="file-icon" aria-hidden="true">↑</span>
             <span><strong>Choose an aligned FASTA file</strong><small>or drop it here</small></span>
-            <input id="gs-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.txt">
+            <input id="gs-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.a2m,.a3m,.txt">
           </label>
           <p id="gs-file" class="file-name">No file selected</p>
           <div class="field-row">
             <label class="field-label" for="gs-ref">Reference sequence <small>--ref-name</small></label>
             <select id="gs-ref" disabled><option>Load an alignment first</option></select>
           </div>
+          <div class="field-row">
+            <label class="field-label" for="gs-lowercase">Lower-case letters <small>--lowercase</small></label>
+            <select id="gs-lowercase">
+              <option value="auto" selected>Detect automatically</option>
+              <option value="insert">Insertions (A3M/A2M) — remove them</option>
+              <option value="residue">Residues — upper-case them</option>
+            </select>
+          </div>
           <p id="gs-info" class="hint"></p>
+          <p id="gs-alignment-note" class="hint" hidden></p>
 
           <p class="field-label sub-heading">Groups <small>at least two · members are full FASTA headers</small></p>
           <label class="file-picker compact" data-drop="gs-groups-file">

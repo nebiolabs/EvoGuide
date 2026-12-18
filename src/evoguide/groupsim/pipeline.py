@@ -9,12 +9,15 @@ Accepts a groups file (XLSX, CSV, or TSV) with group definitions.
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
+from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
+from . import defaults
 from .groupsim_adapter import MSA, score_1d, score_2d
 from .parse_groups_file import parse_groups_file
 from .html_generators import (
@@ -27,15 +30,15 @@ from .html_generators import (
 @dataclass
 class AnalysisConfig:
     """Configuration for GroupSim analysis parameters"""
-    group_gap_cutoff: float = 0.5
-    column_gap_cutoff: float = 0.3
-    cons_win_len: int = 3
-    lamb: float = 0.7
-    normalize_scores: bool = False
+    group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF
+    column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF
+    cons_win_len: int = defaults.CONS_WIN_LEN
+    lamb: float = defaults.LAMB
+    normalize_scores: bool = defaults.NORMALIZE_SCORES
     ref_positions_only: bool = False
-    include_gaps_in_scoring: bool = False
-    scoring_method: str = "mod"  # "mod" or "original"
-    similarity_matrix: str = "default"  # "default" (identity) or "blosum62"
+    include_gaps_in_scoring: bool = defaults.INCLUDE_GAPS_IN_SCORING
+    scoring_method: str = defaults.SCORING_METHOD  # "mod" or "original"
+    similarity_matrix: str = defaults.SIMILARITY_MATRIX  # "default" or "blosum62"
 
 
 class GroupSimPipeline:
@@ -48,9 +51,12 @@ class GroupSimPipeline:
         output_dir: Path,
         config: AnalysisConfig,
         ref_seq: Optional[str] = None,
-        skip_2d: bool = False
+        skip_2d: bool = False,
+        lowercase: str = "auto",
     ):
         self.fasta_file = fasta_file
+        self.lowercase = lowercase
+        self.msa = None
         self.groups = groups
         self.output_dir = output_dir
         self.config = config
@@ -73,19 +79,33 @@ class GroupSimPipeline:
                 raise ValueError(f"Group '{group_name}' sequence list is empty")
     
     def setup_output_directory(self) -> None:
-        """Create output directory structure"""
+        """Create the output directory and write the processed alignment.
+
+        The alignment is parsed once here; both analyses and the dashboards use
+        the result, so their column numbering cannot differ.
+        """
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Copy FASTA to data directory
+
+        parsed = read_alignment(self.fasta_file, lowercase=self.lowercase)
+        report = parsed.report
+        print(report.summary())
+        for message in report.warnings:
+            print(f"Warning: {message}", file=sys.stderr)
+
         fasta_copy = self.data_dir / "alignment.fasta"
-        shutil.copy2(self.fasta_file, fasta_copy)
+        write_fasta(fasta_copy, parsed.headers, parsed.sequences)
+        if report.format != "plain":
+            shutil.copy2(self.fasta_file, self.data_dir / "alignment_original.fasta")
+        (self.data_dir / "alignment_summary.json").write_text(
+            json.dumps(report.to_dict(), indent=1), encoding="utf-8"
+        )
+        self.msa = MSA(parsed.sequences, parsed.headers)
     
     def run_1d_analysis(self) -> tuple:
         """Run 1D single-position GroupSim analysis"""
 
-        
-        msa = MSA.from_fasta(str(self.fasta_file))
-        
+        msa = self.msa
+
         results_df, group_names = score_1d(
             msa,
             self.groups,
@@ -114,8 +134,8 @@ class GroupSimPipeline:
             If provided, only pairs from these positions will be tested.
         """
         
-        msa = MSA.from_fasta(str(self.fasta_file))
-        
+        msa = self.msa
+
         results_df = score_2d(
             msa,
             self.groups,
@@ -259,32 +279,40 @@ def main():
         action="store_true",
         help="Skip 2D position-pair analysis"
     )
+    parser.add_argument(
+        "--lowercase",
+        choices=list(LOWERCASE_POLICIES),
+        default="auto",
+        help="What lower-case letters and '.' mean: 'insert' removes them as insertions "
+             "relative to the query (A3M/A2M), 'residue' upper-cases them, 'auto' works "
+             "it out from the file"
+    )
     
     # GroupSim parameters
     gs_group = parser.add_argument_group("GroupSim Parameters")
     gs_group.add_argument(
         "--group-gap-cutoff",
         type=float,
-        default=0.5,
-        help="Maximum gap percentage per group (default: 0.5)"
+        default=defaults.GROUP_GAP_CUTOFF,
+        help="Maximum gap fraction per group"
     )
     gs_group.add_argument(
         "--column-gap-cutoff",
         type=float,
-        default=0.3,
-        help="Maximum gap percentage per column (default: 0.3)"
+        default=defaults.COLUMN_GAP_CUTOFF,
+        help="Maximum gap fraction per column"
     )
     gs_group.add_argument(
         "--cons-win-len",
         type=int,
-        default=0,
-        help="Conservation window length (default: 0)"
+        default=defaults.CONS_WIN_LEN,
+        help="Conservation window length (0 disables the window)"
     )
     gs_group.add_argument(
         "--lamb",
         type=float,
-        default=0.7,
-        help="Lambda parameter for window scoring (default: 0.7)"
+        default=defaults.LAMB,
+        help="Lambda parameter for window scoring"
     )
     gs_group.add_argument(
         "--max-position",
@@ -304,13 +332,13 @@ def main():
     gs_group.add_argument(
         "--scoring-method",
         choices=["mod", "original"],
-        default="mod",
+        default=defaults.SCORING_METHOD,
         help="GroupSim scoring variant for 1D scores (default: mod)"
     )
     gs_group.add_argument(
         "--similarity-matrix",
         choices=["default", "blosum62"],
-        default="default",
+        default=defaults.SIMILARITY_MATRIX,
         help="Amino acid similarity matrix for 1D scoring (default: identity; blosum62: BLOSUM62). "
              "Used by both scoring methods; 2D scoring always uses identity."
     )
@@ -347,16 +375,17 @@ def main():
             groups = config_data.get('groups', {})
         ref_name = config_data.get('ref_name')
         skip_2d = config_data.get('skip_2d', False)
-        group_gap_cutoff = config_data.get('group_gap_cutoff', 0.5)
-        column_gap_cutoff = config_data.get('column_gap_cutoff', 0.3)
-        cons_win_len = config_data.get('cons_win_len', 3)
-        lamb = config_data.get('lamb', 0.7)
+        group_gap_cutoff = config_data.get('group_gap_cutoff', defaults.GROUP_GAP_CUTOFF)
+        column_gap_cutoff = config_data.get('column_gap_cutoff', defaults.COLUMN_GAP_CUTOFF)
+        cons_win_len = config_data.get('cons_win_len', defaults.CONS_WIN_LEN)
+        lamb = config_data.get('lamb', defaults.LAMB)
         max_position = config_data.get('max_position')
         include_gaps_in_scoring = bool(config_data.get('include_gaps_in_scoring', False))
         normalize_scores = not config_data.get('no_normalize', False)
         ref_positions_only = config_data.get('ref_positions_only', False)
-        scoring_method = config_data.get('scoring_method', 'mod')
-        similarity_matrix = config_data.get('similarity_matrix', 'default')
+        lowercase = config_data.get('lowercase', 'auto')
+        scoring_method = config_data.get('scoring_method', defaults.SCORING_METHOD)
+        similarity_matrix = config_data.get('similarity_matrix', defaults.SIMILARITY_MATRIX)
         
     else:
         # Legacy mode: Parse dynamic group arguments from unknown args
@@ -393,6 +422,7 @@ def main():
         cons_win_len = args.cons_win_len
         lamb = args.lamb
         max_position = args.max_position
+        lowercase = args.lowercase
         include_gaps_in_scoring = args.include_gaps_in_scoring
         normalize_scores = not args.no_normalize
         ref_positions_only = args.ref_positions_only
@@ -408,6 +438,8 @@ def main():
         parser.error(f"scoring_method must be 'mod' or 'original', not {scoring_method!r}")
     if similarity_matrix not in ("default", "blosum62"):
         parser.error(f"similarity_matrix must be 'default' or 'blosum62', not {similarity_matrix!r}")
+    if lowercase not in LOWERCASE_POLICIES:
+        parser.error(f"lowercase must be one of {', '.join(LOWERCASE_POLICIES)}, not {lowercase!r}")
     
     # Create configuration
     config = AnalysisConfig(
@@ -429,7 +461,8 @@ def main():
         output_dir=args.outdir,
         config=config,
         ref_seq=ref_name,
-        skip_2d=skip_2d
+        skip_2d=skip_2d,
+        lowercase=lowercase,
     )
     
     pipeline.run()

@@ -19,6 +19,7 @@ from collections import Counter
 import pandas as pd
 
 from ..fasta import read_fasta
+from . import defaults
 from .groupsim_original import groupsim_original_scores as _original_scores, AMINO_ACIDS
 from .groupsim_mod import groupsim_original_scores as _mod_scores, BLOSUM62, IDENT
 from .groupsim_2D import groupsim_2d_scores as _2d_scores
@@ -61,10 +62,11 @@ class MSA:
         return [self.names.index(n) for n in names_list]
 
     @classmethod
-    def from_fasta(cls, fasta_path):
+    def from_fasta(cls, fasta_path, lowercase="auto"):
         """Parse a FASTA file (see ``evoguide.fasta``) and return an MSA instance."""
-        names, sequences = read_fasta(fasta_path)
+        names, sequences = read_fasta(fasta_path, lowercase=lowercase)
         return cls(sequences, names)
+
 
 
 # ---------------------------------------------------------------------------
@@ -111,10 +113,13 @@ def _get_ref_seq(msa, ref_seq_name):
 # 1-D scoring
 # =============================================================================
 
-def score_1d(msa, groups, method="mod", similarity_matrix="default",
-             group_gap_cutoff=0.3, column_gap_cutoff=0.3,
-             include_gaps_in_scoring=False,
-             cons_win_len=3, lamb=0.7, normalize=False,
+def score_1d(msa, groups, method=defaults.SCORING_METHOD,
+             similarity_matrix=defaults.SIMILARITY_MATRIX,
+             group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
+             column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
+             include_gaps_in_scoring=defaults.INCLUDE_GAPS_IN_SCORING,
+             cons_win_len=defaults.CONS_WIN_LEN, lamb=defaults.LAMB,
+             normalize=defaults.NORMALIZE_SCORES,
              ref_seq_name=None, ref_positions_only=False):
     """
     Score every alignment column using GroupSim and return:
@@ -220,8 +225,11 @@ def score_1d(msa, groups, method="mod", similarity_matrix="default",
 # 2-D scoring
 # =============================================================================
 
-def score_2d(msa, groups, group_gap_cutoff=0.3, column_gap_cutoff=0.3,
-             cons_win_len=3, lamb=0.7, normalize=False,
+def score_2d(msa, groups,
+             group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
+             column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
+             cons_win_len=defaults.CONS_WIN_LEN, lamb=defaults.LAMB,
+             normalize=defaults.NORMALIZE_SCORES,
              ref_seq_name=None, ref_positions_only=False, valid_positions=None):
     """
     Score every pair of alignment columns and return a DataFrame ranked by score.

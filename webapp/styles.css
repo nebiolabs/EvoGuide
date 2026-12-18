@@ -169,6 +169,7 @@ details.paste textarea { margin-top: 8px; }
 .setting select.wide { width: 100%; max-width: none; height: 34px; }
 .setting input[type="text"] { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: #fcfdfb; font: 11px var(--mono); }
 .capacity-note .warn { color: #a14336; }
+.hint.warn { color: #a14336; }
 .hint.error { color: #a14336; }
 kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 9px var(--mono); }
 

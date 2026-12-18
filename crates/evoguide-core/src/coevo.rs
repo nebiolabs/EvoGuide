@@ -97,7 +97,7 @@ pub fn finish(
     min_sep: usize,
 ) -> CoevoResult {
     let contacts = contacts(&mrf, &msa.columns, aln.row(reference), min_sep);
-    let couplings = CouplingView::new(&mrf, &msa.columns, aln.row(reference), min_sep.max(1));
+    let couplings = CouplingView::new(&mrf, &msa.columns, aln.row(reference), min_sep);
     CoevoResult {
         reference_index: reference,
         msa,
@@ -130,7 +130,8 @@ pub fn contacts(
     for i in 0..l {
         for j in i + 1..l {
             let (ci, cj) = (columns[i], columns[j]);
-            if cj - ci > min_sep {
+            // One rule everywhere: keep pairs at least `min_sep` columns apart.
+            if cj - ci >= min_sep {
                 out.push(Contact {
                     msa_i: ci + 1,
                     msa_j: cj + 1,
@@ -212,15 +213,17 @@ impl CouplingView {
                 view.ref_aa.push(reference_row[c]);
             }
         }
-        // Mean/std over the full L×20×L×20 tensor including the zeroed entries.
+        // Mean/std over the scored entries only: self-pairs and pairs excluded by
+        // `min_sep` carry no coupling, so including their zeros would shift every
+        // z-score (docs/cli-quirks.md C6).
         let lr = view.model_index.len();
-        let total = (lr * 20) as f64 * (lr * 20) as f64;
-        let (mut s1, mut s2) = (0f64, 0f64);
+        let (mut s1, mut s2, mut allowed_pairs) = (0f64, 0f64, 0usize);
         for x in 0..lr {
             for y in x + 1..lr {
                 if !view.pair_allowed(x, y) {
                     continue;
                 }
+                allowed_pairs += 1;
                 let (i, j) = (view.model_index[x], view.model_index[y]);
                 for a in 0..20 {
                     for b in 0..20 {
@@ -231,6 +234,7 @@ impl CouplingView {
                 }
             }
         }
+        let total = (allowed_pairs * 2 * 400) as f64;
         if total > 0.0 {
             view.mean = s1 / total;
             view.std = (s2 / total - view.mean * view.mean).max(0.0).sqrt();
@@ -243,13 +247,14 @@ impl CouplingView {
         x != y && self.msa_pos[x].abs_diff(self.msa_pos[y]) >= self.min_sep
     }
 
-    /// z-scored coupling between reference positions `x`, `y` (indices into this view).
+    /// z-scored coupling between reference positions `x`, `y` (indices into this
+    /// view), or NaN for a pair that was not scored (a self-pair, or closer than
+    /// `min_sep`). The CLI's JSON writes those as `null`.
     pub fn zscore(&self, mrf: &Mrf, x: usize, a: usize, y: usize, b: usize) -> f64 {
-        let w = if self.pair_allowed(x, y) {
-            mrf.w(self.model_index[x], a, self.model_index[y], b) as f64
-        } else {
-            0.0
-        };
+        if !self.pair_allowed(x, y) {
+            return f64::NAN;
+        }
+        let w = mrf.w(self.model_index[x], a, self.model_index[y], b) as f64;
         if self.std > 0.0 {
             (w - self.mean) / self.std
         } else {
@@ -321,9 +326,13 @@ impl CouplingView {
                         if b > 0 {
                             s.push(',');
                         }
-                        // np.round(z, 3): rint(z·1000)/1000
-                        let z = (self.zscore(mrf, x, a, y, b) * 1000.0).round_ties_even() / 1000.0;
-                        s.push_str(&py_float(z));
+                        // np.round(z, 3): rint(z·1000)/1000; unscored pairs are null.
+                        let z = self.zscore(mrf, x, a, y, b);
+                        if z.is_nan() {
+                            s.push_str("null");
+                        } else {
+                            s.push_str(&py_float((z * 1000.0).round_ties_even() / 1000.0));
+                        }
                     }
                     s.push(']');
                 }
@@ -333,5 +342,79 @@ impl CouplingView {
         }
         s.push_str(&format!("],\"min_sep\":{}}}", self.min_sep));
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gremlin::Mrf;
+
+    /// Build an MRF with distinct couplings so the statistics are not degenerate.
+    fn toy_mrf(l: usize) -> Mrf {
+        let blocks = l * (l - 1) / 2;
+        let w_tmp: Vec<f32> = (0..blocks * 400)
+            .map(|k| ((k % 37) as f32 - 18.0) / 11.0)
+            .collect();
+        Mrf {
+            l,
+            v: vec![0.0; l * 20],
+            w_tmp,
+        }
+    }
+
+    /// With the statistics taken over the scored entries only, those entries are
+    /// standardised: mean 0, standard deviation 1 (docs/cli-quirks.md C6).
+    #[test]
+    fn scored_zscores_are_standardised() {
+        let l = 7;
+        let mrf = toy_mrf(l);
+        let columns: Vec<usize> = (0..l).map(|k| k * 2).collect();
+        let reference_row: Vec<u8> = (0..l * 2).map(|_| b'A').collect();
+        for min_sep in [0usize, 5] {
+            let view = CouplingView::new(&mrf, &columns, &reference_row, min_sep);
+            let mut vals = Vec::new();
+            for x in 0..view.len() {
+                for y in 0..view.len() {
+                    for a in 0..20 {
+                        for b in 0..20 {
+                            let z = view.zscore(&mrf, x, a, y, b);
+                            // Unscored pairs are NaN, never a number that looks real.
+                            assert_eq!(z.is_nan(), !view.pair_allowed(x, y));
+                            if !z.is_nan() {
+                                vals.push(z);
+                            }
+                        }
+                    }
+                }
+            }
+            assert!(!vals.is_empty(), "min_sep {min_sep}: nothing scored");
+            let n = vals.len() as f64;
+            let mean = vals.iter().sum::<f64>() / n;
+            let sd = (vals.iter().map(|z| (z - mean) * (z - mean)).sum::<f64>() / n).sqrt();
+            assert!(mean.abs() < 1e-6, "min_sep {min_sep}: mean {mean}");
+            assert!((sd - 1.0).abs() < 1e-6, "min_sep {min_sep}: sd {sd}");
+        }
+    }
+
+    /// min_sep means the same thing for contacts and for couplings.
+    #[test]
+    fn min_sep_rule_is_shared() {
+        let l = 6;
+        let mrf = toy_mrf(l);
+        let columns: Vec<usize> = (0..l).map(|k| k * 3).collect();
+        let reference_row: Vec<u8> = (0..l * 3).map(|_| b'A').collect();
+        let min_sep = 6;
+        let kept = contacts(&mrf, &columns, &reference_row, min_sep);
+        for c in &kept {
+            assert!(c.msa_j - c.msa_i >= min_sep);
+        }
+        let view = CouplingView::new(&mrf, &columns, &reference_row, min_sep);
+        for x in 0..view.len() {
+            for y in 0..view.len() {
+                let apart = view.msa_pos[x].abs_diff(view.msa_pos[y]);
+                assert_eq!(view.pair_allowed(x, y), x != y && apart >= min_sep);
+            }
+        }
     }
 }

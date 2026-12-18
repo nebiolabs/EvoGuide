@@ -103,7 +103,7 @@ async function runCoevo(req: Extract<WorkerRequest, { type: "coevo-run" }>) {
   const { mod, engine } = await loadWasm(req.threads);
   post({ type: "status", id: req.id, message: "Preparing alignment…" });
   const t0 = now();
-  const job = new mod.CoevoJob(new Uint8Array(req.fasta));
+  const job = new mod.CoevoJob(new Uint8Array(req.fasta), o.lowercase, req.name);
   configure(job, o);
   const prep = prepared(job, engine);
   post({ type: "prepared", id: req.id, prepared: prep });
@@ -172,7 +172,7 @@ async function runCoevo(req: Extract<WorkerRequest, { type: "coevo-run" }>) {
   let pairs: CoevoResult["pairs"];
   if (o.generatePairwise) {
     post({ type: "status", id: req.id, message: "Building pair tables…" });
-    const [none, excludeRef, excludeBoth] = job.pairTables(o.gapCutoff, o.reference ?? undefined);
+    const [none, excludeRef, excludeBoth] = job.pairTables(o.gapCutoff, o.reference ?? undefined, o.filterOnRef);
     pairs = { none, excludeRef, excludeBoth };
   }
   let distances: string | undefined;
@@ -182,6 +182,8 @@ async function runCoevo(req: Extract<WorkerRequest, { type: "coevo-run" }>) {
   }
   const result: CoevoResult = {
     prepared: prep,
+    processedFasta: job.processedFasta,
+    alignment: JSON.parse(job.alignmentReport),
     backend,
     device: backend === "gpu" ? device : engine,
     notes,
@@ -200,7 +202,7 @@ async function runGroupSim(req: Extract<WorkerRequest, { type: "groupsim-run" }>
   const { mod } = await loadWasm(req.threads);
   const o: GroupSimOptions = req.options;
   const t0 = now();
-  const job = new mod.GroupSimJob(new Uint8Array(req.fasta));
+  const job = new mod.GroupSimJob(new Uint8Array(req.fasta), o.lowercase, req.name);
   for (const [name, members] of req.groups) job.setGroup(name, members);
   const cfg = new mod.GroupSimConfig();
   cfg.method = o.method;
@@ -217,6 +219,8 @@ async function runGroupSim(req: Extract<WorkerRequest, { type: "groupsim-run" }>
   const r1 = job.score1d(cfg);
   const result: GroupSimResult = {
     groupNames: r1.groupNames(),
+    processedFasta: job.processedFasta,
+    alignment: JSON.parse(job.alignmentReport),
     csv1d: r1.csv(),
     records1d: r1.recordsJson(),
     rows1d: r1.rowCount,
@@ -242,15 +246,20 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     if (req.type === "inspect") {
       const { mod, engine } = await loadWasm(req.threads);
-      const job = new mod.GroupSimJob(new Uint8Array(req.fasta));
-      const headers = job.headers();
+      const job = new mod.CoevoJob(new Uint8Array(req.fasta), req.lowercase, req.name);
+      post({
+        type: "inspected",
+        id: req.id,
+        headers: job.headers(),
+        n: job.nSequences,
+        ncol: job.nColumns,
+        engine,
+        alignment: JSON.parse(job.alignmentReport),
+      });
       job.free();
-      const lengthJob = new mod.CoevoJob(new Uint8Array(req.fasta));
-      post({ type: "inspected", id: req.id, headers, n: lengthJob.nSequences, ncol: lengthJob.nColumns, engine });
-      lengthJob.free();
     } else if (req.type === "coevo-prepare") {
       const { mod, engine } = await loadWasm(req.threads);
-      const job = new mod.CoevoJob(new Uint8Array(req.fasta));
+      const job = new mod.CoevoJob(new Uint8Array(req.fasta), req.options.lowercase, req.name);
       configure(job, req.options);
       post({ type: "prepared", id: req.id, prepared: prepared(job, engine) });
       job.free();

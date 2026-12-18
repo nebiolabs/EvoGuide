@@ -24,8 +24,9 @@ pub struct Top {
 pub struct PairRow {
     pub msa_i: usize,
     pub msa_j: usize,
-    pub ref_i: usize,
-    pub ref_j: usize,
+    /// 1-based reference residue number, or `None` where the reference has a gap.
+    pub ref_i: Option<usize>,
+    pub ref_j: Option<usize>,
     pub ref_a: u8,
     pub ref_b: u8,
     pub ref_pair_count: u32,
@@ -49,9 +50,16 @@ fn idx(c: u8) -> usize {
     AMINO.iter().position(|&x| x == c).unwrap()
 }
 
-/// Build the pair tables (`process_fasta_to_pair_tables`) for gap-filtered columns.
-/// `reference` is the row index of the reference sequence.
-pub fn pair_tables(aln: &Alignment, gap_cutoff: f64, reference: usize) -> PairTables {
+/// Build the pair tables (`process_fasta_to_pair_tables`). `reference` is the row
+/// index of the reference sequence. Columns are filtered exactly as the
+/// coevolution analysis filters them, so the two agree: the gap filter, then (when
+/// `filter_on_ref`) the reference filter.
+pub fn pair_tables(
+    aln: &Alignment,
+    gap_cutoff: f64,
+    reference: usize,
+    filter_on_ref: bool,
+) -> PairTables {
     let (n, ncol) = (aln.n, aln.ncol);
     // Upper-cased; anything else is a gap (amino_acid_to_int).
     let states: Vec<u8> = aln
@@ -65,8 +73,10 @@ pub fn pair_tables(aln: &Alignment, gap_cutoff: f64, reference: usize) -> PairTa
             *g += (s == GAP) as usize;
         }
     }
+    let ref_raw = aln.row(reference);
     let kept: Vec<usize> = (0..ncol)
         .filter(|&c| (gaps[c] as f64 / n as f64) < gap_cutoff)
+        .filter(|&c| !filter_on_ref || ENCODE[ref_raw[c] as usize] != GAP)
         .collect();
     let cols: Vec<Vec<u8>> = kept
         .iter()
@@ -80,8 +90,8 @@ pub fn pair_tables(aln: &Alignment, gap_cutoff: f64, reference: usize) -> PairTa
             c
         })
         .collect();
-    // Ungapped reference position: residues (raw char != '-') up to and including the column.
-    let ref_raw = aln.row(reference);
+    // Ungapped reference position: residues (raw char != '-') up to and including
+    // the column; `None` where the reference itself has a gap.
     let mut prefix = vec![0usize; ncol + 1];
     for c in 0..ncol {
         prefix[c + 1] = prefix[c] + (ref_raw[c] != b'-') as usize;
@@ -132,11 +142,18 @@ pub fn pair_tables(aln: &Alignment, gap_cutoff: f64, reference: usize) -> PairTa
                 let nonref_pf = best(&|a, b| a != ra && b != rb);
                 let nonref_ff = best(&|a, b| a != ra && a != rb && b != ra && b != rb);
                 let (mi, mj) = (kept[i] + 1, kept[j] + 1);
+                let refnum = |c: usize, m: usize| {
+                    if ref_raw[c] == b'-' {
+                        None
+                    } else {
+                        Some(prefix[m])
+                    }
+                };
                 Some(PairRow {
                     msa_i: mi,
                     msa_j: mj,
-                    ref_i: prefix[mi],
-                    ref_j: prefix[mj],
+                    ref_i: refnum(kept[i], mi),
+                    ref_j: refnum(kept[j], mj),
                     ref_a: AMINO[ra],
                     ref_b: AMINO[rb],
                     ref_pair_count: count[ref_cell],
@@ -231,8 +248,8 @@ impl PairTables {
             let fields = [
                 r.msa_i.to_string(),
                 r.msa_j.to_string(),
-                r.ref_i.to_string(),
-                r.ref_j.to_string(),
+                r.ref_i.map(|v| v.to_string()).unwrap_or_default(),
+                r.ref_j.map(|v| v.to_string()).unwrap_or_default(),
                 format!("{}/{}", r.ref_a as char, r.ref_b as char),
                 r.ref_pair_count.to_string(),
                 self.freq(r.ref_pair_count),

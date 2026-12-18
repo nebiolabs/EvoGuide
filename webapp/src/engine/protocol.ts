@@ -2,6 +2,26 @@
 
 export type Backend = "auto" | "cpu" | "gpu";
 
+/** What lower-case letters and "." mean (`--lowercase`). */
+export type Lowercase = "auto" | "insert" | "residue";
+
+/** How an alignment was read (`evoguide.fasta.AlignmentReport`). */
+export interface AlignmentReport {
+  n_sequences: number;
+  n_columns: number;
+  policy: "insert" | "residue";
+  format: "plain" | "a3m" | "a2m";
+  reason: string;
+  guessed: boolean;
+  lowercase_chars: number;
+  dot_chars: number;
+  removed_columns: number;
+  removed_chars: number;
+  nonstandard: Record<string, number>;
+  warnings: string[];
+  summary: string;
+}
+
 /** Mirrors the `evoguide-coevo` command-line options (CLI defaults in comments). */
 export interface CoevoOptions {
   reference: string | null; // --ref-name (first sequence)
@@ -15,6 +35,7 @@ export interface CoevoOptions {
   filterOnRef: boolean; // --filter-on-ref (on)
   generatePairwise: boolean; // --generate-pairwise (off)
   maxColumns: number;
+  lowercase: Lowercase; // --lowercase auto
 }
 
 export interface StructureInput {
@@ -35,8 +56,9 @@ export interface GroupSimOptions {
   lamb: number; // 0.7
   normalize: boolean; // true (--no-normalize turns off)
   refPositionsOnly: boolean;
-  includeGaps: boolean; // not settable in the CLI (docs/cli-quirks.md G14)
+  includeGaps: boolean; // --include-gaps-in-scoring (off)
   skip2d: boolean;
+  lowercase: Lowercase; // --lowercase auto
 }
 
 export interface Prepared {
@@ -64,6 +86,9 @@ export interface CouplingPayload {
 
 export interface CoevoResult {
   prepared: Prepared;
+  /** The alignment as analysed; reports embed this, not the file as uploaded. */
+  processedFasta: string;
+  alignment: AlignmentReport;
   backend: Backend;
   device?: string;
   notes: string[];
@@ -77,6 +102,8 @@ export interface CoevoResult {
 
 export interface GroupSimResult {
   groupNames: string[];
+  processedFasta: string;
+  alignment: AlignmentReport;
   csv1d: string;
   records1d: string;
   rows1d: number;
@@ -87,15 +114,15 @@ export interface GroupSimResult {
 }
 
 export type WorkerRequest =
-  | { type: "inspect"; id: number; fasta: ArrayBuffer; threads?: number }
-  | { type: "coevo-prepare"; id: number; fasta: ArrayBuffer; options: CoevoOptions; threads?: number }
-  | { type: "coevo-run"; id: number; fasta: ArrayBuffer; options: CoevoOptions; backend: Backend; structure?: StructureInput; threads?: number }
+  | { type: "inspect"; id: number; fasta: ArrayBuffer; name?: string; lowercase?: Lowercase; threads?: number }
+  | { type: "coevo-prepare"; id: number; fasta: ArrayBuffer; name?: string; options: CoevoOptions; threads?: number }
+  | { type: "coevo-run"; id: number; fasta: ArrayBuffer; name?: string; options: CoevoOptions; backend: Backend; structure?: StructureInput; threads?: number }
   | { type: "parse-groups"; id: number; text: string; delimiter: string; threads?: number }
-  | { type: "groupsim-run"; id: number; fasta: ArrayBuffer; groups: [string, string[]][]; options: GroupSimOptions; threads?: number };
+  | { type: "groupsim-run"; id: number; fasta: ArrayBuffer; name?: string; groups: [string, string[]][]; options: GroupSimOptions; threads?: number };
 
 export type WorkerMessage =
   | { type: "status"; id: number; message: string }
-  | { type: "inspected"; id: number; headers: string[]; n: number; ncol: number; engine: string }
+  | { type: "inspected"; id: number; headers: string[]; n: number; ncol: number; engine: string; alignment: AlignmentReport }
   | { type: "prepared"; id: number; prepared: Prepared }
   | { type: "progress"; id: number; iteration: number; iterations: number; loss: number; elapsed: number }
   | { type: "coevo-result"; id: number; result: CoevoResult }

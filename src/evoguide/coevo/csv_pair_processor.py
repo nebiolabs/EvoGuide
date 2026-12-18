@@ -28,9 +28,9 @@ INDEX_TO_AMINO_ACID = {idx: aa for aa, idx in AMINO_ACID_TO_INDEX.items()}
 ALPHABET = list(AMINO_ACID_TO_INDEX.keys())
 
 
-def parse_fasta(filename):
+def parse_fasta(filename, lowercase="auto"):
     """Parse a FASTA file into headers and sequences arrays (see ``evoguide.fasta``)."""
-    headers, sequences = read_fasta(filename)
+    headers, sequences = read_fasta(filename, lowercase=lowercase)
     return np.array(headers), np.array(sequences)
 
 
@@ -53,9 +53,21 @@ def filter_gappy_positions(msa, gap_cutoff=0.5):
     return msa[:, non_gaps], non_gaps
 
 
-def build_msa(seqs, gap_cutoff=0.5):
+def build_msa(seqs, gap_cutoff=0.5, ref_idx=None):
+    """Encode and column-filter an alignment.
+
+    When ``ref_idx`` is given, columns the reference cannot model (a gap or a
+    non-standard character) are dropped as well, so the tables cover the same
+    columns as the coevolution analysis (docs/cli-quirks.md T3).
+    """
     msa_original = strings_to_int_matrix(seqs)
     msa, kept_indices = filter_gappy_positions(msa_original, gap_cutoff=gap_cutoff)
+
+    if ref_idx is not None:
+        gap_index = AMINO_ACID_TO_INDEX["-"]
+        keep = msa_original[ref_idx, kept_indices] != gap_index
+        msa = msa[:, keep]
+        kept_indices = kept_indices[keep]
 
     return {
         "msa_original": msa_original,
@@ -68,6 +80,13 @@ def build_msa(seqs, gap_cutoff=0.5):
 
 
 def msa_pos_to_ungapped_ref_pos(msa_pos, ref_seq):
+    """Reference residue number at 1-based column ``msa_pos``.
+
+    ``None`` where the reference has a gap, rather than the previous residue's
+    number (docs/cli-quirks.md T4).
+    """
+    if ref_seq[msa_pos - 1] == "-":
+        return None
     count = 0
     for aa in ref_seq[:msa_pos]:
         if aa != "-":
@@ -153,6 +172,8 @@ def process_fasta_to_pair_tables(
     prefix=None,
     gap_cutoff=0.5,
     ref_name=None,
+    filter_on_ref=True,
+    lowercase="auto",
 ):
     """Generate common-pair CSV tables from a FASTA alignment.
 
@@ -165,7 +186,7 @@ def process_fasta_to_pair_tables(
     output_dir = Path(output_dir)
     _ensure_output_directory(output_dir)
 
-    headers, sequences = parse_fasta(fasta_path)
+    headers, sequences = parse_fasta(fasta_path, lowercase=lowercase)
     if len(sequences) == 0:
         raise ValueError(f"No sequences found in FASTA: {fasta_path}")
 
@@ -179,7 +200,9 @@ def process_fasta_to_pair_tables(
         except ValueError:
             raise ValueError(f"Reference sequence '{ref_name}' not found in alignment.") from None
 
-    msa_dict = build_msa(sequences, gap_cutoff=gap_cutoff)
+    msa_dict = build_msa(
+        sequences, gap_cutoff=gap_cutoff, ref_idx=ref_idx if filter_on_ref else None
+    )
     filtered_msa = msa_dict["msa"]
     kept_indices = msa_dict["kept_indices"]
 
@@ -295,6 +318,10 @@ def process_fasta_to_pair_tables(
             pair_records.append(record)
 
     df = pd.DataFrame(pair_records)
+    # Nullable integers: blank, not 65.0, where the reference has a gap.
+    for col in ("ref_i", "ref_j"):
+        if col in df.columns:
+            df[col] = df[col].astype("Int64")
     paths = _write_pair_tables(df, output_dir=output_dir, prefix=prefix)
 
     return df, paths

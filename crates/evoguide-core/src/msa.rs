@@ -2,7 +2,7 @@
 
 use rayon::prelude::*;
 
-use crate::fasta::{Alignment, GAP};
+use crate::fasta::{Alignment, ENCODE, GAP};
 use crate::Error;
 
 /// Encoded, column-filtered alignment ready for GREMLIN.
@@ -102,8 +102,11 @@ fn matches(a: &[u8], b: &[u8]) -> u32 {
 /// Build the modeled MSA exactly as the CLI does:
 /// 1. drop columns with gap fraction >= `gap_cutoff`;
 /// 2. compute sequence weights on those columns;
-/// 3. if `filter_on_ref`, additionally drop columns where the reference row is `-`
-///    (weights are *not* recomputed, matching `run_gremlin_analysis`).
+/// 3. if `filter_on_ref`, additionally drop columns the reference cannot model,
+///    i.e. where the reference residue encodes as a gap (`-`, or a non-standard
+///    character such as X/B/Z). Weights are *not* recomputed, matching
+///    `run_gremlin_analysis`. Reference *numbering* still counts X as a residue,
+///    so residue numbers keep following the reference protein.
 pub fn build_model_msa(
     aln: &Alignment,
     reference: usize,
@@ -118,7 +121,7 @@ pub fn build_model_msa(
     let states = if opts.filter_on_ref {
         let ref_row = aln.row(reference);
         let keep: Vec<usize> = (0..columns.len())
-            .filter(|&k| ref_row[columns[k]] != b'-')
+            .filter(|&k| ENCODE[ref_row[columns[k]] as usize] != GAP)
             .collect();
         let narrowed = select_columns(&gap_filtered, columns.len(), &keep);
         columns = keep.iter().map(|&k| columns[k]).collect();

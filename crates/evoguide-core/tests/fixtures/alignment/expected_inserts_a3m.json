@@ -1,0 +1,16 @@
+{
+ "n_sequences": 6,
+ "n_columns": 40,
+ "policy": "insert",
+ "requested": "auto",
+ "format": "a3m",
+ "reason": "file extension",
+ "guessed": false,
+ "lowercase_chars": 8,
+ "dot_chars": 0,
+ "removed_columns": 0,
+ "removed_chars": 8,
+ "nonstandard": {},
+ "warnings": [],
+ "summary": "Detected A3M (file extension): removed 8 lower-case insertion characters.\nAlignment: 6 sequences x 40 columns."
+}

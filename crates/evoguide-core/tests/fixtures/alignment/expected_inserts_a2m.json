@@ -1,0 +1,16 @@
+{
+ "n_sequences": 6,
+ "n_columns": 40,
+ "policy": "insert",
+ "requested": "auto",
+ "format": "a2m",
+ "reason": "file extension",
+ "guessed": false,
+ "lowercase_chars": 8,
+ "dot_chars": 4,
+ "removed_columns": 2,
+ "removed_chars": 12,
+ "nonstandard": {},
+ "warnings": [],
+ "summary": "Detected A2M (file extension): removed 2 insert column(s) (12 characters).\nAlignment: 6 sequences x 40 columns."
+}
