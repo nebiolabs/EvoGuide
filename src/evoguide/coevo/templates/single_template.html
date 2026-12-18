@@ -804,7 +804,114 @@ input[type="file"] {
   <div id="cellInfoPopup" class="cell-info-popup"></div>
   
   <script>
-    let gremlinData = null;  // Will be populated from PRELOADED_GREMLIN_COUPLINGS
+    let gremlinData = null;  // set by setGremlinCouplings() from PRELOADED_GREMLIN_COUPLINGS
+    let gremlinDataPending = null;  // Promise while a packed payload is being decoded
+    let gremlinDataError = null;
+
+    // ============================================================================
+    // GREMLIN COUPLING DATA
+    // ============================================================================
+    // Couplings arrive in one of two forms:
+    //  - an object shaped like gremlin_couplings.json, {positions, alphabet,
+    //    scores[x][a][y][b], min_sep}: the in-app view, and older reports;
+    //  - a packed payload {format: 'evoguide-couplings/1', encoding: 'full' | 'topk'}
+    //    (byte layout: src/evoguide/coevo/couplings.py), decoded here into an object
+    //    of the first shape whose scores[x][a] rows are built on first use.
+    function setGremlinCouplings(value) {
+      if (!value || value.format === undefined) {
+        gremlinData = value;
+        return;
+      }
+      gremlinDataPending = unpackGremlinCouplings(value)
+        .then(data => { gremlinData = data; })
+        .catch(error => {
+          gremlinDataError = error;
+          console.error('Failed to decode GREMLIN coupling data:', error);
+        })
+        .finally(() => { gremlinDataPending = null; });
+    }
+
+    async function inflateBase64(text) {
+      if (typeof DecompressionStream !== 'function') {
+        throw new Error('this browser cannot decompress the embedded coupling data; try a current Chrome, Edge, Firefox or Safari');
+      }
+      const binary = atob(text);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+      return new Response(stream).arrayBuffer();
+    }
+
+    async function unpackGremlinCouplings(packed) {
+      if (packed.format !== 'evoguide-couplings/1') {
+        throw new Error(`unknown coupling data format ${packed.format}`);
+      }
+      const buffer = await inflateBase64(packed.data);
+      const n = packed.positions.length;
+      const UNSCORED = -2147483648;
+      const NO_PARTNER = 0xFFFFFFFF;
+      let fillRow;  // (x, a, out) writes scores[x][a] into out (n*20, pre-filled with NaN)
+      if (packed.encoding === 'full') {
+        // Upper-triangle pairs x < y, 400 values each at a*20 + b.
+        const values = new Int32Array(buffer);
+        if (values.length !== (n * (n - 1) / 2) * 400) throw new Error('coupling data has the wrong length');
+        const pair = (p, q) => (p * (2 * n - p - 1)) / 2 + (q - p - 1);
+        fillRow = (x, a, out) => {
+          for (let y = 0; y < n; y++) {
+            if (y === x) continue;
+            // scores[x][a][y][b] = block(x, y)[a][b], or block(y, x)[b][a] when y < x
+            const start = y > x ? pair(x, y) * 400 + a * 20 : pair(y, x) * 400 + a;
+            const step = y > x ? 1 : 20;
+            for (let b = 0; b < 20; b++) {
+              const v = values[start + b * step];
+              if (v !== UNSCORED) out[y * 20 + b] = v / 1000;
+            }
+          }
+        };
+      } else if (packed.encoding === 'topk') {
+        const rows = n * 20 * packed.k;
+        if (buffer.byteLength !== rows * 8) throw new Error('coupling data has the wrong length');
+        const index = new Uint32Array(buffer, 0, rows);
+        const values = new Int32Array(buffer, rows * 4, rows);
+        fillRow = (x, a, out) => {
+          const start = (x * 20 + a) * packed.k;
+          for (let i = start; i < start + packed.k; i++) {
+            if (index[i] !== NO_PARTNER) out[index[i]] = values[i] / 1000;
+          }
+        };
+      } else {
+        throw new Error(`unknown coupling encoding ${packed.encoding}`);
+      }
+
+      const cache = new Map();
+      const row = (x, a) => {
+        const key = x * 20 + a;
+        let rows = cache.get(key);
+        if (!rows) {
+          const flat = new Float64Array(n * 20).fill(NaN);
+          fillRow(x, a, flat);
+          rows = Array.from({ length: n }, (_, y) => flat.subarray(y * 20, y * 20 + 20));
+          if (cache.size > 256) cache.clear();
+          cache.set(key, rows);
+        }
+        return rows;
+      };
+      const scores = Array.from({ length: n }, (_, x) => new Proxy([], {
+        get(_target, prop) {
+          if (prop === 'length') return 20;
+          const a = typeof prop === 'string' ? Number(prop) : NaN;
+          return Number.isInteger(a) && a >= 0 && a < 20 ? row(x, a) : undefined;
+        },
+      }));
+      return {
+        positions: packed.positions,
+        alphabet: packed.alphabet,
+        scores,
+        min_sep: packed.min_sep,
+        encoding: packed.encoding,
+        k: packed.k,
+      };
+    }
 
     // ============================================================================
     // GLOBAL STATE
@@ -1108,6 +1215,13 @@ input[type="file"] {
       document.querySelectorAll('.freq-bar').forEach(bar => bar.classList.remove('selected'));
       clickedBar.classList.add('selected');
 
+      // Packed coupling data is still being decoded: wait for it.
+      if (!gremlinData && gremlinDataPending) {
+        showLoadingIndicator('Loading GREMLIN couplings...');
+        gremlinDataPending.then(() => selectFreqBar(clickedBar, position, aminoAcid));
+        return;
+      }
+
       // Look up by MSA position and amino acid letter.
       if (gremlinData && gremlinData.scores) {
         const posIdx = gremlinData.positions.findIndex(p => p.msaPos === position);
@@ -1119,7 +1233,10 @@ input[type="file"] {
         }
       }
       // No GREMLIN data available for this position
-      document.getElementById('CovarianceDisplay').innerHTML = '<div style="padding: 12px; color: #666; text-align: center;">No GREMLIN coupling data available for this position. Likely due to too many gaps.</div>';
+      const message = gremlinDataError
+        ? `Could not load the GREMLIN coupling data: ${String(gremlinDataError.message || gremlinDataError).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}`
+        : 'No GREMLIN coupling data available for this position. Likely due to too many gaps.';
+      document.getElementById('CovarianceDisplay').innerHTML = `<div style="padding: 12px; color: #666; text-align: center;">${message}</div>`;
       document.getElementById('CovarianceContainer').style.display = 'block';
     }
 
@@ -1202,7 +1319,11 @@ input[type="file"] {
       let html = `
         <div style="margin-bottom: 10px; padding: 4px; background: #e8f4fd; border-radius: 4px; border-left: 3px solid #007bff;">
           <strong>Couplings for ${selectedAA} at ${headerLabel}</strong>
-        </div>
+        </div>${gremlinData && gremlinData.encoding === 'topk' ? `
+        <div style="margin-bottom: 10px; font-size: 12px; color: #666;">
+          This report keeps the ${gremlinData.k} strongest partners (largest |Z|) of each residue;
+          regenerate it with <code>--couplings full</code> to see every pair.
+        </div>` : ''}
         <table class="covariance-table">
           <thead>
             <tr>

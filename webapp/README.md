@@ -44,8 +44,13 @@ whole window. Press it again, or Esc, to restore.
 
 - **Download report (.zip):** the same folder layout the CLI writes,
   `navigation.html`, the dashboards and `data/`.
-- **Include coupling scores:** embeds `gremlin_couplings.json` in the single-site
-  page, as the CLI does. This is large, about (20·L)² × 6 bytes.
+- **couplings** (CLI `--couplings`): what the downloaded single-site page
+  embeds. *all* keeps every coupling z-score, compressed (about 2 MB for
+  1XPB); *strongest per residue* keeps the given number of partners per
+  position and residue, for long alignments; *none* leaves them out. The zip
+  always has `data/gremlin_couplings.npz` with every z-score.
+- **JSON** (CLI `--couplings-json`): also adds `data/gremlin_couplings.json`,
+  about (20·L)² × 6 bytes.
 - **Data files:** downloads each CSV individually.
 
 ## Layout
@@ -180,7 +185,7 @@ Values marked ≈ are extrapolated from 3–10 iterations.
 | Output | Check |
 |---|---|
 | `coevolution_contacts.csv` | 1XPB and 1YLT against TensorFlow: top-L contacts 100% identical, z-score Pearson r = 1.0000, Spearman ρ ≥ 0.998. The WebGPU and CPU paths give identical loss trajectories. |
-| `gremlin_couplings.json` | From the same W: 99.994% of values identical; the rest differ by 0.001 (float32 vs float64 rounding) |
+| `gremlin_couplings.json`, `.npz`, single-site payload | From the same W: 99.994% of values identical; the rest differ by 0.001 (float32 vs float64 rounding). The packed payload and `.npz` use the CLI's layout. |
 | `pairs_pairs_*.csv` | Same rows on 1XPB (tie order within equal frequencies may differ) |
 | `structure_distances.csv` | Byte-identical (RCSB 1XPB in PDB and mmCIF, plus synthetic edge cases) |
 | `groupsim_1d_scores.csv`, `groupsim_2d_scores*.csv` | Byte-identical across methods, matrices, windows, normalisation, reference options and 2- or 3-group cases |

@@ -235,9 +235,11 @@ document.addEventListener('DOMContentLoaded', function preloadCommonPairs() {
 }
 
 /**
- * Single-site dashboard. `couplings` is either the CLI's JSON text (standalone
- * report, as written by the CLI) or a JavaScript expression evaluated inside the
- * page that yields an object with the same shape (in-app view, computed lazily).
+ * Single-site dashboard. `couplings` is either JSON text of the packed payload
+ * (standalone report, as the CLI writes it; `CouplingStore.packFull`/`packTopK`)
+ * or a JavaScript expression evaluated inside the page that yields an object
+ * shaped like `gremlin_couplings.json` (in-app view, computed lazily). The
+ * page's `setGremlinCouplings` accepts either.
  */
 export function singleSiteDashboard(
   fastaContent: string,
@@ -254,11 +256,7 @@ export function singleSiteDashboard(
 const PRELOADED_GREMLIN_COUPLINGS = ${source};
 
 document.addEventListener('DOMContentLoaded', function preloadGremlinCouplings() {
-  try {
-    gremlinData = PRELOADED_GREMLIN_COUPLINGS;
-  } catch (error) {
-    console.error('Failed to initialise preloaded GREMLIN coupling data:', error);
-  }
+  setGremlinCouplings(PRELOADED_GREMLIN_COUPLINGS);
 });
 `;
   }

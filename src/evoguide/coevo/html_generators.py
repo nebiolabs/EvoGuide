@@ -211,9 +211,13 @@ def generate_single_site_dashboard(
     fasta_content,
     fasta_name,
     output_path,
-    couplings_json=None,
+    couplings_payload=None,
 ):
     """Embed FASTA data into the single site analysis template.
+
+    ``couplings_payload`` is the packed coupling payload as script-safe JSON
+    text (``couplings.Couplings.pack_full`` / ``pack_topk``); the page decodes
+    it with ``setGremlinCouplings``.
     """
 
     template = _load_template(template_path)
@@ -225,18 +229,14 @@ def generate_single_site_dashboard(
 
     # Build the optional GREMLIN couplings injection block
     couplings_block = ""
-    if couplings_json:
+    if couplings_payload:
         couplings_block = f"""
 
 // ===== PRELOADED GREMLIN COUPLING DATA =====
-const PRELOADED_GREMLIN_COUPLINGS = {couplings_json};
+const PRELOADED_GREMLIN_COUPLINGS = {couplings_payload};
 
 document.addEventListener('DOMContentLoaded', function preloadGremlinCouplings() {{
-  try {{
-    gremlinData = PRELOADED_GREMLIN_COUPLINGS;
-  }} catch (error) {{
-    console.error('Failed to initialise preloaded GREMLIN coupling data:', error);
-  }}
+  setGremlinCouplings(PRELOADED_GREMLIN_COUPLINGS);
 }});
 """
 

@@ -220,7 +220,16 @@
             <p id="results-summary" class="hint"></p>
           </div>
           <div class="downloads">
-            <label id="couplings-option" class="inline-check" hidden><input id="include-couplings" type="checkbox"> include coupling scores <small id="couplings-size"></small></label>
+            <span id="couplings-option" class="inline-check" hidden>
+              <label class="inline-check" title="Coupling scores in the downloaded single-site page (CLI --couplings). data/gremlin_couplings.npz always holds all of them.">couplings
+                <select id="couplings-mode">
+                  <option value="full" selected>all</option>
+                  <option value="topk">strongest per residue</option>
+                  <option value="none">none</option>
+                </select></label>
+              <input id="couplings-topk" class="couplings-topk" type="number" min="1" step="1" value="100" aria-label="Partners kept per residue" title="Partners kept per position and residue (CLI --couplings-topk)" hidden>
+              <label class="inline-check" title="Also include data/gremlin_couplings.json (CLI --couplings-json)"><input id="couplings-json" type="checkbox"> JSON <small id="couplings-size"></small></label>
+            </span>
             <button id="download-zip" class="download-button" type="button">Download report (.zip) <span aria-hidden="true">↓</span></button>
             <details class="file-menu">
               <summary class="download-button">Data files <span aria-hidden="true">▾</span></summary>

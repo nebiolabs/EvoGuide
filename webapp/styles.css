@@ -185,6 +185,8 @@ kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 9
 .downloads { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .inline-check { display: flex; align-items: center; gap: 6px; color: #536159; font-size: 10px; }
 .inline-check small { color: var(--muted); }
+.inline-check select { max-width: none; padding: 3px 22px 3px 6px; }
+.couplings-topk { width: 58px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; }
 .file-menu { position: relative; }
 .file-menu summary { list-style: none; cursor: pointer; }
 .file-menu summary::-webkit-details-marker { display: none; }

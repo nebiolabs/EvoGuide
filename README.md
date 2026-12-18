@@ -185,6 +185,17 @@ Use `--structure-chain all` to include every chain; residue labels then carry
 the chain ID (`A:V59`). Structure files can be `.pdb`, `.ent`, `.cif` or
 `.mmcif`.
 
+The single-site page embeds the per-residue coupling z-scores in compressed
+form: about 1.6 MB for a 263-residue reference, growing with the square of its
+length. For long alignments, `--couplings topk` keeps only the strongest
+partners of each residue (`--couplings-topk`, default 100), and
+`--couplings none` leaves them out. Either way `data/gremlin_couplings.npz`
+holds every z-score as float32 (`scores[x, a, y, b]`, NaN for pairs that were
+not scored, with `msa_pos`, `ref_pos`, `ref_aa`, `alphabet`, `min_sep`, `mean`
+and `std`; open it with `numpy.load`). `--couplings-json` also writes the same
+values as `data/gremlin_couplings.json`, rounded to 3 decimals; that file is
+large (about 150 MB for 263 residues).
+
 
 ## GroupSim
 

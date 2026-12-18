@@ -39,6 +39,7 @@ from scipy.spatial.distance import squareform
 import pandas as pd
 
 from ..fasta import read_fasta
+from .couplings import compute_couplings
 
 # Amino acid alphabet (gap character "-" must be last)
 ALPHABET = "ARNDCQEGHILKMFPSTWYV-"
@@ -306,103 +307,14 @@ def get_mtx(mrf):
     return mtx
 
 def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
-    """Extract the full per-AA-pair coupling z-scores from the MRF.
+    """The legacy ``gremlin_couplings.json`` object: per-AA-pair coupling z-scores.
 
-
-    Parameters
-    ----------
-    mrf : dict
-        MRF dictionary from ``GREMLIN()``.
-    ref_seq : str
-        Full-length reference sequence (may contain gaps).
-    min_sep : int
-        Minimum sequence separation; pairs closer than this are not scored.
-
-    Returns
-    -------
-    dict
-        ``positions``  list of {msaPos, refPos, refAA} for each column kept.
-        ``alphabet``   amino acid alphabet string ("ARNDCQEGHILKMFPSTWYV").
-        ``scores``     list [L_ref][20][L_ref][20] of rounded z-scores; ``None``
-                       for a pair that was not scored (a self-pair, or closer
-                       than ``min_sep``).
-        ``min_sep``    the min_sep value used (for client-side filtering).
+    ``positions`` (list of {msaPos, refPos, refAA}), ``alphabet``, ``scores``
+    ([L_ref][20][L_ref][20] z-scores rounded to 3 decimals; ``None`` for a pair
+    that was not scored) and ``min_sep``. See ``couplings.compute_couplings`` for
+    the arrays this is built from, and the compact forms the reports use.
     """
-    AA_ALPHA = "ARNDCQEGHILKMFPSTWYV"
-    ncat = len(AA_ALPHA)  # 20
-
-    w = mrf["w"]          # (ncol, ncat, ncol, ncat)
-    v_idx = mrf["v_idx"]
-    ncol = w.shape[0]
-
-    # identify reference columns in the filtered MSA
-    ref_mapping = {}          
-    ref_pos = 0
-    for msa_col in range(len(ref_seq)):
-        if ref_seq[msa_col] != "-":
-            ref_pos += 1
-            ref_mapping[msa_col] = {"aa": ref_seq[msa_col], "pos": ref_pos}
-
-    # Indices that map to reference positions
-    ref_indices = []
-    positions_meta = []
-    for k in range(ncol):
-        mc = int(v_idx[k])
-        info = ref_mapping.get(mc)
-        if info is not None:
-            ref_indices.append(k)
-            positions_meta.append({
-                "msaPos": mc + 1,
-                "refPos": info["pos"],
-                "refAA": info["aa"],
-            })
-
-    ref_indices = np.array(ref_indices)
-    L = len(ref_indices)
-
-    # extract ref-only W sub-tensor (L, 20, L, 20)
-    w_ref = w[np.ix_(ref_indices, np.arange(ncat), ref_indices, np.arange(ncat))].copy()
-
-    # Which position pairs are scored at all: not a self-pair, and at least
-    # min_sep apart. Unscored pairs carry no coupling, so leaving their zeros in
-    # the statistics would shift every z-score (docs/cli-quirks.md C6).
-    msa_pos = np.array([int(v_idx[ri]) for ri in ref_indices])
-    valid = np.abs(msa_pos[:, None] - msa_pos[None, :]) >= min_sep
-    np.fill_diagonal(valid, False)
-
-    # Sums per (i, j) block, without materialising another L×20×L×20 array.
-    block_sum = np.einsum("iajb->ij", w_ref)
-    block_sq = np.einsum("iajb,iajb->ij", w_ref, w_ref)
-    count = int(valid.sum()) * ncat * ncat
-    if count > 0:
-        mean_w = float(block_sum[valid].sum()) / count
-        std_w = float(np.sqrt(max(0.0, float(block_sq[valid].sum()) / count - mean_w ** 2)))
-    else:
-        mean_w, std_w = 0.0, 0.0
-
-    if std_w > 0:
-        w_ref -= mean_w
-        w_ref /= std_w
-    else:
-        w_ref[:] = 0.0
-    np.round(w_ref, 3, out=w_ref)
-
-    # Unscored pairs are written as null rather than a number that looks real.
-    null_row = [None] * ncat
-    scores_list = [
-        [
-            [w_ref[x, a, y].tolist() if valid[x, y] else null_row for y in range(L)]
-            for a in range(ncat)
-        ]
-        for x in range(L)
-    ]
-
-    return {
-        "positions": positions_meta,
-        "alphabet": AA_ALPHA,
-        "scores": scores_list,
-        "min_sep": min_sep,
-    }
+    return compute_couplings(mrf, ref_seq, min_sep=min_sep).to_json_dict()
 
 
 

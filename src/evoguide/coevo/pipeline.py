@@ -18,7 +18,8 @@ from pathlib import Path
 
 THIS_DIR = Path(__file__).resolve().parent
 
-from .coevo_analysis import run_gremlin_analysis, extract_gremlin_couplings, parse_fasta
+from .coevo_analysis import run_gremlin_analysis, parse_fasta
+from .couplings import DEFAULT_TOPK, EMBED_MODES, compute_couplings
 from .csv_pair_processor import PairTablePaths, process_fasta_to_pair_tables
 from .html_generators import (
     generate_covariance_dashboard,
@@ -30,6 +31,7 @@ from .html_generators import (
 )
 from .distances import parse_pdb_file, write_csv as write_distances_csv
 from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
+from .._html import script_json
 
 # Columns kept at higher gap cutoffs are too gappy to give reliable coevolution scores.
 MAX_GAP_CUTOFF = 0.9
@@ -87,6 +89,10 @@ def validate_args(args):
             "High gap cutoffs keep very gappy columns that produce unreliable coevolution scores. "
             f"Please set gap_cutoff to {MAX_GAP_CUTOFF} or lower."
         )
+    if args.couplings not in EMBED_MODES:
+        raise ValueError(f"couplings must be one of {', '.join(EMBED_MODES)}, not {args.couplings!r}.")
+    if args.couplings_topk < 1:
+        raise ValueError(f"couplings_topk must be at least 1, not {args.couplings_topk}.")
 
 
 def structure_chains(chain):
@@ -244,8 +250,12 @@ def run_pipeline(args):
 
     # ---- Extract GREMLIN couplings for single-site dashboard ----
 
+    # The single-site page embeds a compact payload (full or top-k); the whole
+    # tensor goes to data/ as .npz, and as the large legacy JSON only on request
+    # (docs/cli-quirks.md C7).
+    couplings_payload = None
+    couplings_npz_path = data_dir / "gremlin_couplings.npz"
     couplings_json_path = data_dir / "gremlin_couplings.json"
-    couplings_json_text = None
 
     try:
         headers, seqs = parse_fasta(str(fasta_copy))
@@ -259,29 +269,30 @@ def run_pipeline(args):
                     f"Reference sequence '{args.ref_name}' not found in alignment. "
                 )
 
-        gremlin_couplings = extract_gremlin_couplings(
+        couplings = compute_couplings(
             mrf=gremlin_mrf,
             ref_seq=ref_seq,
             min_sep=args.min_sep,
         )
-        L = len(gremlin_couplings['positions'])
+        couplings.save_npz(couplings_npz_path)
+        if args.couplings_json:
+            couplings.write_json(couplings_json_path)
+        else:
+            # A JSON left by an earlier run into this folder would not match.
+            couplings_json_path.unlink(missing_ok=True)
 
-        class _RoundEncoder(json.JSONEncoder):
-            def default(self, o):
-                return super().default(o)
-            def encode(self, o):
-                return super().encode(self._round(o))
-            def _round(self, o):
-                if isinstance(o, float):
-                    return round(o, 3)
-                if isinstance(o, dict):
-                    return {k: self._round(v) for k, v in o.items()}
-                if isinstance(o, (list, tuple)):
-                    return [self._round(v) for v in o]
-                return o
-
-        couplings_json_text = json.dumps(gremlin_couplings, separators=(',', ':'), cls=_RoundEncoder)
-        couplings_json_path.write_text(couplings_json_text, encoding="utf-8")
+        if args.couplings == "full":
+            couplings_payload = script_json(couplings.pack_full(), separators=(",", ":"))
+        elif args.couplings == "topk":
+            couplings_payload = script_json(couplings.pack_topk(args.couplings_topk), separators=(",", ":"))
+        if couplings_payload is not None:
+            print(
+                f"Single-site couplings: {args.couplings}"
+                + (f" (k = {args.couplings_topk})" if args.couplings == "topk" else "")
+                + f", {len(couplings_payload) / 1e3:,.0f} kB embedded"
+            )
+        else:
+            print("Single-site couplings: not embedded (--couplings none)")
     except ValueError:
         # Re-raise validation errors (e.g., bad reference name) to fail the pipeline
         raise
@@ -298,7 +309,7 @@ def run_pipeline(args):
         fasta_content=fasta_text,
         fasta_name=fasta_copy.name,
         output_path=single_site_html,
-        couplings_json=couplings_json_text,
+        couplings_payload=couplings_payload,
     )
 
     # ---- Network dashboard ----
@@ -417,6 +428,19 @@ def build_parser():
     gremlin_group.add_argument("--filter-on-ref", action=argparse.BooleanOptionalAction, default=True,
                                help="Filter MSA to only columns where reference sequence has no gap (enabled by default; reference defaults to the first sequence)")
 
+    couplings_group = parser.add_argument_group("Single-site coupling scores")
+    couplings_group.add_argument("--couplings", choices=EMBED_MODES, default="full",
+                                 help="What the single-site page embeds: every coupling z-score ('full', "
+                                      "compressed: about 1.6 MB at L = 263, growing as L²), only the "
+                                      "--couplings-topk strongest partners of each residue ('topk', for "
+                                      "long alignments), or none. data/gremlin_couplings.npz always "
+                                      "holds the full set")
+    couplings_group.add_argument("--couplings-topk", type=int, default=DEFAULT_TOPK, metavar="K",
+                                 help="Partners kept per position and residue with --couplings topk")
+    couplings_group.add_argument("--couplings-json", action="store_true",
+                                 help="Also write data/gremlin_couplings.json, the full tensor as JSON "
+                                      "(large: about 150 MB at L = 263)")
+
     return parser
 
 
@@ -429,9 +453,9 @@ def main():
             config_data = json.load(f)
 
         float_keys = ("gap_cutoff", "eff_cutoff", "lam_v", "lam_w", "opt_rate")
-        int_keys = ("opt_iter", "min_sep", "structure_min_sep")
-        bool_keys = ("generate_pairwise", "filter_on_ref")
-        str_keys = ("ref_name", "structure_chain", "lowercase")
+        int_keys = ("opt_iter", "min_sep", "structure_min_sep", "couplings_topk")
+        bool_keys = ("generate_pairwise", "filter_on_ref", "couplings_json")
+        str_keys = ("ref_name", "structure_chain", "lowercase", "couplings")
 
         for key in float_keys:
             if key in config_data:

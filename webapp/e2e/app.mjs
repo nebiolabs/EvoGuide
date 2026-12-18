@@ -1,8 +1,8 @@
 // End-to-end check of the app in headless Chrome.
 // node e2e/app.mjs [--structure file.pdb] [--out dir] [--backend cpu|gpu|auto] [--url http://...] [--chrome path] [--chrome-args "..."]
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { unzipSync, strFromU8 } from "fflate";
 import { chromium } from "playwright-core";
 
@@ -124,6 +124,10 @@ try {
     return { n: gremlinData.positions.length, row: row.length, cell: row[10].length, v: row[10][2] };
   });
   check(gd.n > 200 && gd.row === gd.n && gd.cell === 20 && Number.isFinite(gd.v), `Single Site: lazy couplings ${JSON.stringify(gd)}`);
+  // Two whole rows, to compare with what the downloaded pages decode. The in-app
+  // rows are Float32Arrays, so take them back to the 3-decimal values.
+  const inAppRows = await f.evaluate(() => [[3, "A"], [100, "W"]].map(([x, aa]) =>
+    Array.from(gremlinData.scores[x][gremlinData.alphabet.indexOf(aa)], (r) => Array.from(r, (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null)))));
   check((await f.$$eval("#resultsTable tbody tr, table tbody tr", (r) => r.length)) > 10, "Single Site: site table rendered");
   f = await frameFor("Pairs");
   check((await f.evaluate(() => appState.csvData.none.length)) > 1000, "Pairs: tables loaded");
@@ -132,19 +136,86 @@ try {
   await f.evaluate(() => addGroup());
   check((await f.evaluate(() => groups.length)) === 1, "GroupSim builder: group added (template fix)");
 
-  await page.check("#include-couplings");
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 600_000 }), page.click("#download-zip")]);
-  const zipPath = join(out, "coevo_report.zip");
-  await dl.saveAs(zipPath);
-  const files = unzipSync(new Uint8Array(await import("node:fs").then((fs) => fs.readFileSync(zipPath))));
+  // Downloaded report: the single-site page embeds the packed couplings, decoded in the page.
+  const readZip = (path) => unzipSync(new Uint8Array(readFileSync(path)));
+  const downloadZip = async (name) => {
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 600_000 }), page.click("#download-zip")]);
+    await dl.saveAs(join(out, name));
+    return readZip(join(out, name));
+  };
+  const decodedRows = async (files, name) => {
+    writeFileSync(join(out, name), files["single_site_dashboard.html"]);
+    const p = await context.newPage();
+    p.on("pageerror", (e) => errors.push(`${name}: pageerror: ${e.message}`));
+    await p.goto(pathToFileURL(join(out, name)).href);
+    await p.waitForFunction(() => gremlinData !== null || gremlinDataError !== null, null, { timeout: 60_000 });
+    const rows = await p.evaluate(() => [[3, "A"], [100, "W"]].map(([x, aa]) =>
+      Array.from(gremlinData.scores[x][gremlinData.alphabet.indexOf(aa)], (r) => Array.from(r, (v) => (Number.isFinite(v) ? v : null)))));
+    // Pick a position and click its reference residue, so the page builds its
+    // partner table from the decoded data.
+    await p.evaluate(() => displayFrequencies(gremlinData.positions[3].msaPos));
+    await p.click(".freq-bar.wildtype-row");
+    await p.waitForSelector("#CovarianceDisplay .covariance-table", { timeout: 30_000 });
+    const tableRows = await p.$$eval("#CovarianceDisplay .covariance-table tbody tr", (r) => r.length);
+    const note = await p.textContent("#CovarianceDisplay");
+    await p.close();
+    return { rows, tableRows, note };
+  };
+
+  await page.selectOption("#couplings-mode", "full");
+  await page.check("#couplings-json");
+  const files = await downloadZip("coevo_report.zip");
   const names = Object.keys(files).sort();
   console.log("coevo zip:", names.join(", "));
-  for (const n of ["navigation.html", "coevo_dashboard.html", "network.html", "single_site_dashboard.html", "pairs_dashboard.html", "groupsim_builder.html", "data/alignment.fasta", "data/coevolution_contacts.csv", "data/gremlin_couplings.json", "data/pairs_pairs_all_nonref.csv"]) {
+  for (const n of ["navigation.html", "coevo_dashboard.html", "network.html", "single_site_dashboard.html", "pairs_dashboard.html", "groupsim_builder.html", "data/alignment.fasta", "data/coevolution_contacts.csv", "data/gremlin_couplings.npz", "data/gremlin_couplings.json", "data/pairs_pairs_all_nonref.csv"]) {
     check(n in files, `zip contains ${n}`);
   }
   for (const [n, data] of Object.entries(files)) if (n.startsWith("data/")) writeFileSync(join(out, `coevo_${n.slice(5)}`), data);
   const single = strFromU8(files["single_site_dashboard.html"]);
-  check(single.includes("const PRELOADED_GREMLIN_COUPLINGS = {\"positions\""), "zip single-site page embeds couplings like the CLI");
+  check(single.includes('const PRELOADED_GREMLIN_COUPLINGS = {"format":"evoguide-couplings/1","encoding":"full"'), "zip single-site page embeds packed couplings like the CLI");
+  check(files["single_site_dashboard.html"].length < 10e6, `zip single-site page is small (${(files["single_site_dashboard.html"].length / 1e6).toFixed(1)} MB)`);
+  const fullPage = await decodedRows(files, "single_site_full.html");
+  check(JSON.stringify(fullPage.rows) === JSON.stringify(inAppRows), "zip single-site page (full) decodes the same rows as the in-app view");
+  check(fullPage.tableRows > 0, `zip single-site page (full) lists partners (${fullPage.tableRows} rows)`);
+  const json = JSON.parse(strFromU8(files["data/gremlin_couplings.json"]));
+  check(JSON.stringify(json.scores[3][json.alphabet.indexOf("A")]) === JSON.stringify(inAppRows[0]), "data/gremlin_couplings.json matches the in-app row");
+
+  // .npz: NumPy arrays of the full float32 tensor and its metadata.
+  const npz = unzipSync(files["data/gremlin_couplings.npz"]);
+  check(["scores", "msa_pos", "ref_pos", "ref_aa", "alphabet", "min_sep", "mean", "std"].every((k) => `${k}.npy` in npz), `npz arrays: ${Object.keys(npz).join(", ")}`);
+  const npy = npz["scores.npy"];
+  const headerLen = npy[8] | (npy[9] << 8);
+  const header = strFromU8(npy.subarray(10, 10 + headerLen));
+  const n = json.positions.length;
+  check(header.includes(`'shape': (${n}, 20, ${n}, 20)`) && (10 + headerLen) % 64 === 0 && npy.length === 10 + headerLen + n * 400 * n * 4, `npz scores.npy header: ${header.trim()}`);
+  const scores = new Float32Array(npy.slice(10 + headerLen).buffer);
+  const a = json.alphabet.indexOf("A");
+  const npzRow = Array.from({ length: n }, (_, y) => Array.from({ length: 20 }, (_, b) => {
+    const v = scores[((3 * 20 + a) * n + y) * 20 + b];
+    return Number.isNaN(v) ? null : Math.round(v * 1000) / 1000;
+  }));
+  const close = npzRow.every((r, y) => r.every((v, b) => (v === null) === (inAppRows[0][y][b] === null) && (v === null || Math.abs(v - inAppRows[0][y][b]) <= 0.0011)));
+  check(close, "npz scores match the in-app row");
+
+  // Top-k: only the k strongest partners of each residue.
+  await page.selectOption("#couplings-mode", "topk");
+  await page.fill("#couplings-topk", "7");
+  await page.uncheck("#couplings-json");
+  const topFiles = await downloadZip("coevo_report_topk.zip");
+  check(!("data/gremlin_couplings.json" in topFiles) && "data/gremlin_couplings.npz" in topFiles, "top-k zip: npz without JSON");
+  const topPage = await decodedRows(topFiles, "single_site_topk.html");
+  const expectTop = (row) => {
+    const cells = row.flatMap((r, y) => r.map((v, b) => ({ j: y * 20 + b, v }))).filter((c) => c.v !== null);
+    cells.sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || p.j - q.j);
+    const keep = new Map(cells.slice(0, 7).map((c) => [c.j, c.v]));
+    return row.map((r, y) => r.map((_, b) => keep.get(y * 20 + b) ?? null));
+  };
+  check(JSON.stringify(topPage.rows) === JSON.stringify(inAppRows.map(expectTop)), "zip single-site page (top-k) holds exactly the 7 strongest partners");
+  check(/7 strongest partners/.test(topPage.note), "zip single-site page (top-k) says only the strongest partners are kept");
+
+  await page.selectOption("#couplings-mode", "none");
+  const noneFiles = await downloadZip("coevo_report_none.zip");
+  check(!strFromU8(noneFiles["single_site_dashboard.html"]).includes("const PRELOADED_GREMLIN_COUPLINGS"), "couplings none: single-site page embeds no couplings");
 
   // ---------------------------------------------------------------- GroupSim
   await page.click('.tool-tab[data-tool="groupsim"]');
@@ -164,7 +235,7 @@ try {
   const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#download-zip")]);
   const zip2 = join(out, "groupsim_report.zip");
   await dl2.saveAs(zip2);
-  const files2 = unzipSync(new Uint8Array(await import("node:fs").then((fs) => fs.readFileSync(zip2))));
+  const files2 = readZip(zip2);
   console.log("groupsim zip:", Object.keys(files2).sort().join(", "));
   for (const [n, data] of Object.entries(files2)) if (n.startsWith("data/")) writeFileSync(join(out, `groupsim_${n.slice(5)}`), data);
 

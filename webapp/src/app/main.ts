@@ -9,7 +9,8 @@ import type {
   Prepared,
   WorkerMessage,
 } from "../engine/protocol";
-import type { Report } from "../reports/bundle";
+import type { Report, ZipOptions } from "../reports/bundle";
+import { type CouplingEmbed, DEFAULT_TOP_K } from "../reports/couplings";
 import { readXlsxRows, rowsToTsv } from "./xlsx";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -535,16 +536,24 @@ function showResults(title: string, summaryHtml: string, notes: string[], report
 
   const option = $("couplings-option");
   option.hidden = couplingBytes === null;
-  if (couplingBytes !== null) {
-    $("couplings-size").textContent = `(~${fmtBytes(couplingBytes * 2)})`;
-    $<HTMLInputElement>("include-couplings").checked = couplingBytes < 60e6;
-  }
+  const mode = $<HTMLSelectElement>("couplings-mode");
+  const topK = $<HTMLInputElement>("couplings-topk");
+  mode.onchange = () => {
+    topK.hidden = mode.value !== "topk";
+  };
+  mode.onchange(new Event("change"));
+  if (couplingBytes !== null) $("couplings-size").textContent = `(~${fmtBytes(couplingBytes)})`;
   const zipBtn = $<HTMLButtonElement>("download-zip");
   zipBtn.onclick = async () => {
     const label = zipBtn.innerHTML;
     zipBtn.disabled = true;
     try {
-      const blob = await report.zip(couplingBytes !== null && checked("include-couplings"), (f) => {
+      const options: ZipOptions = {
+        couplings: mode.value as CouplingEmbed,
+        topK: Math.max(1, Math.floor(Number(topK.value)) || DEFAULT_TOP_K),
+        couplingsJson: couplingBytes !== null && checked("couplings-json"),
+      };
+      const blob = await report.zip(options, (f) => {
         zipBtn.textContent = `Packing… ${Math.round(f * 100)}%`;
       });
       download(title.startsWith("Coevolution") ? "evoguide_coevo_report.zip" : "evoguide_groupsim_report.zip", blob);

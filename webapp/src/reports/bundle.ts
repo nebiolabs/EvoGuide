@@ -1,7 +1,7 @@
 // Assemble report pages (in-app tabs) and CLI-style output folders (zip).
-import { Zip, ZipDeflate, strToU8 } from "fflate";
+import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from "fflate";
 import type { CoevoResult, GroupSimResult } from "../engine/protocol";
-import { CouplingStore } from "./couplings";
+import { CouplingStore, type CouplingEmbed } from "./couplings";
 import {
   coevoNavigation,
   covarianceDashboard,
@@ -12,6 +12,7 @@ import {
   networkDashboard,
   pairsDashboard,
   parseFastaForReport,
+  scriptJson,
   singleSiteDashboard,
 } from "./generators";
 
@@ -28,9 +29,23 @@ export interface Report {
   pages: ReportPage[];
   /** Files written to `data/` by the CLI (name -> text). */
   data: Map<string, string>;
-  /** Build the downloadable folder; `includeCouplings` embeds the large coupling JSON. */
-  zip: (includeCouplings: boolean, onProgress?: (fraction: number) => void) => Promise<Blob>;
+  /** Build the downloadable folder. */
+  zip: (options: ZipOptions, onProgress?: (fraction: number) => void) => Promise<Blob>;
 }
+
+/** Coupling choices for a downloaded coevolution report (CLI `--couplings*`). */
+export interface ZipOptions {
+  /** What the single-site page embeds. */
+  couplings: CouplingEmbed;
+  /** Partners kept per (position, residue) when `couplings` is "topk". */
+  topK: number;
+  /** Also write the large legacy `data/gremlin_couplings.json`. */
+  couplingsJson: boolean;
+}
+
+type ZipContent = () => string | Iterable<string | Uint8Array>;
+/** name, content, and whether the content is already compressed (stored as is). */
+type ZipEntry = [string, ZipContent, boolean?];
 
 const PROVIDER = "(window.parent && window.parent.__evoguideCouplings ? window.parent.__evoguideCouplings() : null)";
 
@@ -40,7 +55,7 @@ declare global {
   }
 }
 
-async function zipFiles(entries: [string, () => Iterable<string> | string][], onProgress?: (f: number) => void): Promise<Blob> {
+async function zipFiles(entries: ZipEntry[], onProgress?: (f: number) => void): Promise<Blob> {
   const parts: Uint8Array[] = [];
   const done = new Promise<void>((resolve, reject) => {
     const zip = new Zip((err, chunk, final) => {
@@ -52,19 +67,20 @@ async function zipFiles(entries: [string, () => Iterable<string> | string][], on
     });
     (async () => {
       for (let k = 0; k < entries.length; k++) {
-        const [name, content] = entries[k];
-        const file = new ZipDeflate(name, { level: 6 });
+        const [name, content, compressed] = entries[k];
+        const file = compressed ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 6 });
         zip.add(file);
         const value = content();
+        const bytes = (chunk: string | Uint8Array) => (typeof chunk === "string" ? strToU8(chunk) : chunk);
         if (typeof value === "string") file.push(strToU8(value), true);
         else {
-          let previous: string | null = null;
+          let previous: string | Uint8Array | null = null;
           for (const chunk of value) {
-            if (previous !== null) file.push(strToU8(previous));
+            if (previous !== null) file.push(bytes(previous));
             previous = chunk;
             await new Promise((r) => setTimeout(r)); // keep the page responsive
           }
-          file.push(strToU8(previous ?? ""), true);
+          file.push(bytes(previous ?? ""), true);
         }
         onProgress?.((k + 1) / entries.length);
       }
@@ -116,15 +132,22 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
   pages.push({ label: "GroupSim", file: "groupsim_builder.html", html: builder });
   void structureName;
 
-  const zip = (includeCouplings: boolean, onProgress?: (f: number) => void) => {
-    const entries: [string, () => Iterable<string> | string][] = [];
+  const zip = (options: ZipOptions, onProgress?: (f: number) => void) => {
+    const entries: ZipEntry[] = [];
     for (const [name, text] of data) entries.push([`data/${name}`, () => text]);
-    if (includeCouplings) entries.push(["data/gremlin_couplings.json", () => couplings.jsonChunks()]);
+    entries.push(["data/gremlin_couplings.npz", () => couplings.npzChunks(), true]);
+    if (options.couplingsJson) entries.push(["data/gremlin_couplings.json", () => couplings.jsonChunks()]);
+    const embedded = () =>
+      options.couplings === "full"
+        ? { json: scriptJson(couplings.packFull()) }
+        : options.couplings === "topk"
+          ? { json: scriptJson(couplings.packTopK(options.topK)) }
+          : undefined;
     entries.push(["coevo_dashboard.html", covariance]);
     if (pairs) entries.push(["pairs_dashboard.html", pairs]);
     entries.push([
       "single_site_dashboard.html",
-      () => singleSiteDashboard(fastaText, fastaName, includeCouplings ? { json: couplings.jsonText() } : undefined),
+      () => singleSiteDashboard(fastaText, fastaName, embedded()),
     ]);
     entries.push(["network.html", network]);
     entries.push(["groupsim_builder.html", builder]);
@@ -157,8 +180,8 @@ export function groupsimReport(result: GroupSimResult, fastaText: string): Repor
   if (result.csv2dCounts) {
     pages.push({ label: "2D Analysis", file: "groupsim_2d_dashboard.html", html: () => groupsim2dDashboard(result.csv2dCounts!, fastaText) });
   }
-  const zip = (_includeCouplings: boolean, onProgress?: (f: number) => void) => {
-    const entries: [string, () => string][] = [];
+  const zip = (_options: ZipOptions, onProgress?: (f: number) => void) => {
+    const entries: ZipEntry[] = [];
     for (const [name, text] of data) entries.push([`data/${name}`, () => text]);
     entries.push(["groupsim_1d_dashboard.html", () => groupsim1dDashboard(result.records1d, result.groupNames)]);
     const nav: [string, string][] = [["1d_analysis", "groupsim_1d_dashboard.html"]];
