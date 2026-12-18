@@ -1,7 +1,7 @@
 # Remaining work from docs/cli-quirks.md
 
-Three items from [cli-quirks.md](cli-quirks.md) are still open (C7, first in
-this list, is done). They were left out
+Two items from [cli-quirks.md](cli-quirks.md) are still open (C7 and R5 in
+this list are done). They were left out
 of the first two rounds because each is a design change rather than a fix, not
 because they are low value. Each section below is self-contained: take one, ignore
 the rest.
@@ -111,32 +111,22 @@ default eventually; that decides whether this is a flag or a migration.
 
 ---
 
-## R5 -- the builder's JavaScript GroupSim is unverified
+## R5 -- done
 
-**Problem.** `src/evoguide/coevo/templates/groupsim_builder_template.html:763`
-carries its own GroupSim implementation, commented "port of
-groupsim_original.py", with the scoring entry point at `computeGroupSim()` (line
-922). Nothing checks it against the Python scorer or the Rust engine. Users can
-therefore get two different answers for the same alignment and groups depending
-on which page they used, and nobody would notice.
-
-**Two options.**
-
-1. *Verify it.* Add a test that runs the builder's JS against the same input as
-   `evoguide.groupsim` and compares. The builder is browser code, so this fits
-   `webapp/e2e/` -- the existing `app.mjs` already drives the builder page (see the
-   "GroupSim builder: group added" check) and `engine.test.mjs` already compares
-   engine output against `tests/fixtures/groupsim/case_*_1d.csv`. Reuse those
-   fixtures.
-2. *Delete it.* Have the builder call the WebAssembly engine, as the main app
-   does, so there is one scorer. Better long-term, but the builder page also ships
-   inside CLI-generated reports, which have no WASM alongside them -- so this only
-   works if the engine is bundled into the report or the builder's client-side
-   scoring is dropped.
-
-Start with option 1: until the two are compared, there is no way to know whether
-option 2 would change anyone's results. If they already disagree, that is a bug
-worth reporting before deciding.
+Kept the builder's JavaScript scorer (no WebAssembly in CLI reports) and tested
+it instead. The scoring code sits between `// <groupsim-scorer>` markers in
+`groupsim_builder_template.html` as a DOM-free `scoreGroupSim()`;
+`webapp/e2e/engine.test.mjs` extracts it and checks it against the Python
+fixtures `case_builder_{a..g}_1d.csv` (the settings the page can express:
+`mod` or `original`, with or without normalisation; identity matrix, gaps not
+scored, reference positions only). The page now defaults to the CLI's `mod`
+with normalisation; it used to offer only `original` without normalisation.
+The comparison found three differences, now fixed: non-reference columns were
+dropped before the conservation window, ambiguity codes counted as residues, and
+a 0 setting fell back to the default (`webapp/e2e/app.mjs` covers that one in
+the page). The group filter is now parsed rather than compiled to JavaScript,
+with real precedence (`!`, then `&`, then `|`) and nested parentheses;
+`engine.test.mjs` tests it too.
 
 ---
 

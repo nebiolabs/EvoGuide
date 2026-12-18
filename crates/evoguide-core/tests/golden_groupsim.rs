@@ -50,6 +50,39 @@ fn case(name: &str, m: &GsMsa) -> (String, GroupSimOptions) {
             o.normalize = false;
             "groups3.tsv"
         }
+        // The GroupSim builder page's settings (also run against the page's own
+        // scorer in webapp/e2e/engine.test.mjs); see `cases` in golden/generate.py.
+        b if b.starts_with("builder_") => {
+            o.ref_positions_only = true;
+            if matches!(b, "builder_a" | "builder_b" | "builder_c" | "builder_g") {
+                o.method = Method::Original;
+            }
+            if matches!(b, "builder_a" | "builder_b" | "builder_c" | "builder_f") {
+                o.normalize = false;
+            }
+            match b {
+                "builder_b" => {
+                    o.group_gap_cutoff = 0.4;
+                    o.column_gap_cutoff = 0.0;
+                    o.cons_win_len = 2;
+                    o.lamb = 0.0;
+                    o.reference = Some(m.names[9].clone());
+                }
+                "builder_e" => {
+                    o.group_gap_cutoff = 0.4;
+                    o.column_gap_cutoff = 0.2;
+                    o.cons_win_len = 2;
+                    o.lamb = 0.5;
+                    o.reference = Some(m.names[9].clone());
+                }
+                _ => {}
+            }
+            if matches!(b, "builder_a" | "builder_c" | "builder_d") {
+                "groups2.csv"
+            } else {
+                "groups3.tsv"
+            }
+        }
         _ => unreachable!(),
     };
     (g.to_string(), o)
@@ -78,9 +111,24 @@ fn groups_files_parse() {
 #[test]
 fn one_dimensional_matches_python() {
     let m = msa("cbm9.fasta");
-    for name in ["a", "b", "c", "d"] {
+    let ambig = msa("cbm9_ambig.fasta");
+    let builder = [
+        "builder_a",
+        "builder_b",
+        "builder_c",
+        "builder_d",
+        "builder_e",
+        "builder_f",
+        "builder_g",
+    ];
+    for name in ["a", "b", "c", "d"].into_iter().chain(builder) {
         let (g, o) = case(name, &m);
-        let r = score_1d(&m, &groups(&g), &o).unwrap();
+        let aln = if matches!(name, "builder_c" | "builder_f") {
+            &ambig
+        } else {
+            &m
+        };
+        let r = score_1d(aln, &groups(&g), &o).unwrap();
         assert_same_csv(
             &r.to_csv(),
             &fixture(&format!("case_{name}_1d.csv")),

@@ -135,6 +135,42 @@ try {
   await f.fill("#groupFilterInput", "V59");
   await f.evaluate(() => addGroup());
   check((await f.evaluate(() => groups.length)) === 1, "GroupSim builder: group added (template fix)");
+  await f.fill("#groupFilterInput", "!V59");
+  await f.evaluate(() => addGroup());
+  // Settings: 0 is honoured (it used to fall back to the default), out-of-range is refused.
+  const gs = await f.evaluate(() => {
+    const lam = document.getElementById("settingLambda");
+    const scores = () => computeGroupSim().data.map((r) => `${r.msa_index}:${r.score}`).join();
+    lam.value = "";
+    const byDefault = scores();
+    lam.value = "0.7";
+    const explicit = scores();
+    lam.value = "0";
+    const zero = scores();
+    lam.value = "2";
+    let refused = false;
+    try { computeGroupSim(); } catch { refused = true; }
+    lam.value = "0.7";
+    const method = document.getElementById("settingMethod");
+    method.value = "original";
+    const original = scores();
+    method.value = "mod";
+    return { rows: byDefault.split(",").length, same: byDefault === explicit, zeroDiffers: zero !== byDefault, refused,
+             methodDiffers: original !== byDefault };
+  });
+  check(gs.rows > 10 && gs.same && gs.zeroDiffers && gs.refused && gs.methodDiffers, `GroupSim builder: settings ${JSON.stringify(gs)}`);
+  // A parenthesised filter that selects the same sequences as the first group (V59);
+  // added, sized, then removed again.
+  const paren = await f.evaluate(() => {
+    const before = groups.length;
+    document.getElementById("groupNameInput").value = "paren";
+    document.getElementById("groupFilterInput").value = "(V59 | V59) & !(!V59)";
+    addGroup();
+    const added = groups.length === before + 1 && groups.at(-1).indices.length === groups[0].indices.length;
+    if (added) removeGroup(groups.length - 1);
+    return added;
+  });
+  check(paren, "GroupSim builder: parenthesised filter");
 
   // Downloaded report: the single-site page embeds the packed couplings, decoded in the page.
   const readZip = (path) => unzipSync(new Uint8Array(readFileSync(path)));

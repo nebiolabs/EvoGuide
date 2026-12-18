@@ -70,6 +70,16 @@ def groupsim_fixtures():
 
     msa80 = MSA([s[:80] for s in msa.sequences], list(msa.names))
     (out / "cbm9_80.fasta").write_text("".join(f">{n}\n{s}\n" for n, s in zip(msa80.names, msa80.sequences)))
+    # Ambiguity codes, which GroupSim counts as gaps. Kept out of sequences 0 and 9,
+    # the references of the builder cases below.
+    ambig = list(msa.sequences)
+    for row, cols, code in ((3, range(40, 160, 7), "X"), (12, range(45, 190, 11), "B"), (15, range(50, 120, 5), "Z")):
+        seq = list(ambig[row])
+        for c in cols:
+            if seq[c] != "-":
+                seq[c] = code
+        ambig[row] = "".join(seq)
+    (out / "cbm9_ambig.fasta").write_text("".join(f">{n}\n{s}\n" for n, s in zip(msa.names, ambig)))
     cases = {
         "a": dict(groups="groups2.csv", method="mod", similarity_matrix="default", group_gap_cutoff=0.5,
                   column_gap_cutoff=0.3, include_gaps_in_scoring=False, cons_win_len=3, lamb=0.7,
@@ -84,10 +94,41 @@ def groupsim_fixtures():
                   column_gap_cutoff=0.3, include_gaps_in_scoring=False, cons_win_len=3, lamb=0.7,
                   normalize=False, ref_seq_name=None, ref_positions_only=False, two_d=False),
     }
+    # The settings the GroupSim builder page can express (either method, with or
+    # without normalisation; identity matrix, gaps not scored, reference positions
+    # only). webapp/e2e/engine.test.mjs runs the builder's own JavaScript scorer
+    # against these.
+    builder = dict(similarity_matrix="default", include_gaps_in_scoring=False,
+                   ref_positions_only=True, two_d=False, builder=True)
+    page_defaults = dict(groups="groups2.csv", group_gap_cutoff=0.5, column_gap_cutoff=0.3,
+                         cons_win_len=3, lamb=0.7, ref_seq_name=None)
+    cases.update({
+        "builder_a": dict(builder, **page_defaults, method="original", normalize=False),
+        # Zero settings (once silently replaced by the defaults), three groups, another reference.
+        "builder_b": dict(builder, method="original", normalize=False, groups="groups3.tsv",
+                          group_gap_cutoff=0.4, column_gap_cutoff=0.0, cons_win_len=2, lamb=0.0,
+                          ref_seq_name=msa.names[9]),
+        # Ambiguity codes count as gaps.
+        "builder_c": dict(builder, **page_defaults, method="original", normalize=False,
+                          alignment="cbm9_ambig.fasta"),
+        # The page's defaults, which are the CLI's.
+        "builder_d": dict(builder, **page_defaults, method="mod", normalize=True),
+        # mod with three groups also scales the conservation window.
+        "builder_e": dict(builder, method="mod", normalize=True, groups="groups3.tsv",
+                          group_gap_cutoff=0.4, column_gap_cutoff=0.2, cons_win_len=2, lamb=0.5,
+                          ref_seq_name=msa.names[9]),
+        "builder_f": dict(builder, method="mod", normalize=False, groups="groups3.tsv",
+                          group_gap_cutoff=0.5, column_gap_cutoff=0.3, cons_win_len=3, lamb=0.7,
+                          ref_seq_name=None, alignment="cbm9_ambig.fasta"),
+        "builder_g": dict(builder, method="original", normalize=True, groups="groups3.tsv",
+                          group_gap_cutoff=0.5, column_gap_cutoff=0.3, cons_win_len=3, lamb=0.7,
+                          ref_seq_name=None),
+    })
     for name, p in cases.items():
         groups = parse_groups_file(out / p["groups"])
+        case_msa = MSA.from_fasta(str(out / p["alignment"])) if "alignment" in p else msa
         df, _ = score_1d(
-            msa, groups, method=p["method"], similarity_matrix=p["similarity_matrix"],
+            case_msa, groups, method=p["method"], similarity_matrix=p["similarity_matrix"],
             group_gap_cutoff=p["group_gap_cutoff"], column_gap_cutoff=p["column_gap_cutoff"],
             include_gaps_in_scoring=p["include_gaps_in_scoring"], cons_win_len=p["cons_win_len"],
             lamb=p["lamb"], normalize=p["normalize"], ref_seq_name=p["ref_seq_name"],

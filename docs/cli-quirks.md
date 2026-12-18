@@ -12,7 +12,7 @@ something different (**differs**, with the reason), or whether the behaviour has
 been changed in both (**fixed**). Fixed rows stay in the tables as a record of
 what changed.
 
-The three rows still open (G10, R5, S1) are written up as tasks, with file
+The two rows still open (G10, S1) are written up as tasks, with file
 pointers and an approach for each, in
 [cli-quirks-tier3.md](cli-quirks-tier3.md).
 
@@ -96,7 +96,7 @@ passes -- but it is checking against stale output.
 | R2 | The coevolution dashboard parses CSV with a naive `split(',')`. | `coevo_template.html:686` | matches |
 | R3 | `generate_groupsim_1d_dashboard` took `fasta_content` but never used it. (`groupsim_2d.html` does use `FASTA_CONTENT`, for its residue distributions.) | `groupsim/html_generators.py` | **fixed**: parameter removed |
 | R4 | The GroupSim navigation shell posted pause/resume messages that no page listens for. | `groupsim/templates/navigation.html` | **fixed**: removed |
-| R5 | The GroupSim builder has its own JavaScript GroupSim ("port of groupsim_original.py"), separate from the Python scorer. Agreement between the two has not been verified. | `groupsim_builder_template.html:761` | unverified |
+| R5 | The GroupSim builder has its own JavaScript GroupSim ("port of groupsim_original.py"), separate from the Python scorer. Compared: the maths was identical, but non-reference columns were dropped before the conservation window rather than after, ambiguity codes (X, B, Z) counted as residues rather than gaps, and a setting of 0 for a gap cutoff or lambda was silently replaced by its default. The builder could also only use `original` without normalisation, not the CLI's defaults (`mod`, normalised). | `groupsim_builder_template.html` (`scoreGroupSim`) | **fixed**: the three differences are fixed, and the builder now has a method selector (`mod` by default) and a "rescale to 0–1" option (on by default), giving exactly the CLI's scores with `--ref-positions-only` and the same method and normalisation (stated on the page). `webapp/e2e/engine.test.mjs` runs the page's scorer against Python fixtures `case_builder_{a..g}_1d.csv`, which the Rust tests also check. The JavaScript was kept rather than bundling the engine, to keep WebAssembly out of the Python package. |
 | R6 | `network.html` loaded an unpinned `d3@7` from a CDN, so reports could change when d3 did. | `network.html` | **fixed** in the CLI: pinned to `d3@7.9.0` (still loaded from the CDN, so CLI reports need network access). **differs**: the web app inlines the same version |
 | R7 | Data was inlined into `<script>` with plain `json.dumps`, so `</script>` inside a FASTA header or group name ended the script early and broke the page (a script-injection risk with untrusted alignments). | `evoguide/_html.py` (`script_json`), `generators.ts` (`scriptJson`) | **fixed**: `<` in injected JSON is escaped as `\u003c` in both |
 | R8 | The single-site FASTA had backticks backslash-escaped *before* JSON encoding, so a header containing a backtick reached the page with an extra backslash. | `coevo/html_generators.py`, `generators.ts` | **fixed**: the extra escape is removed in both |
