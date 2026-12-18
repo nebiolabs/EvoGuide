@@ -2,8 +2,9 @@
 // evoguide/groupsim/html_generators.py. The report templates are imported from
 // the Python package, so the CLI and the web app share one copy.
 //
-// Intentional differences (docs/cli-quirks.md): d3 is inlined instead of loaded
-// from a CDN (R6), and "<" in injected JSON is escaped (R7).
+// Intentional difference (docs/cli-quirks.md, R6): d3 is inlined instead of
+// loaded from a CDN. Both escape "<" in injected JSON (R7, `script_json` in
+// src/evoguide/_html.py).
 import coevoTemplate from "../../../src/evoguide/coevo/templates/coevo_template.html?raw";
 import groupsimBuilderTemplate from "../../../src/evoguide/coevo/templates/groupsim_builder_template.html?raw";
 import networkTemplate from "../../../src/evoguide/coevo/templates/network.html?raw";
@@ -64,7 +65,7 @@ function countCsvRows(csv: string): number {
 
 function inlineD3(html: string): string {
   return html.replace(
-    /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/d3@7\/dist\/d3\.min\.js"><\/script>/,
+    /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/d3@7\.9\.0\/dist\/d3\.min\.js"><\/script>/,
     () => `<script>/* d3 v7.9.0 (ISC license) */\n${d3Source}</script>`,
   );
 }
@@ -243,7 +244,7 @@ export function singleSiteDashboard(
   fastaName: string,
   couplings?: { json: string } | { expression: string },
 ): string {
-  const payload = { content: fastaContent.replaceAll("`", "\\`"), filename: fastaName };
+  const payload = { content: fastaContent, filename: fastaName };
   let couplingsBlock = "";
   if (couplings) {
     const source = "json" in couplings ? couplings.json : couplings.expression;

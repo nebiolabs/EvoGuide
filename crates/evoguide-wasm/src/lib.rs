@@ -304,19 +304,25 @@ impl CoevoJob {
     // ---- Pair tables (csv_pair_processor) ---------------------------------
 
     /// `[all_nonref, position_filtered, fully_filtered]` CSVs for gap-filtered columns.
+    /// `reference`: header, or undefined for the first sequence.
     #[wasm_bindgen(js_name = pairTables)]
-    pub fn pair_tables(&self, gap_cutoff: f64) -> Vec<String> {
-        let t = pair_tables(&self.aln, gap_cutoff);
-        vec![
+    pub fn pair_tables(
+        &self,
+        gap_cutoff: f64,
+        reference: Option<String>,
+    ) -> Result<Vec<String>, JsError> {
+        let reference = coevo::resolve_reference(&self.aln, reference.as_deref()).map_err(js_err)?;
+        let t = pair_tables(&self.aln, gap_cutoff, reference);
+        Ok(vec![
             t.to_csv(PairTable::AllNonref),
             t.to_csv(PairTable::PositionFiltered),
             t.to_csv(PairTable::FullyFiltered),
-        ]
+        ])
     }
 }
 
 /// `structure_distances.csv` from PDB/mmCIF text. `file_name` selects the format
-/// (.pdb / .cif); `chain` = undefined for all chains.
+/// (.pdb/.ent or .cif/.mmcif); `chain` = undefined for all chains.
 #[wasm_bindgen(js_name = structureDistances)]
 pub fn structure_distances(
     text: &str,

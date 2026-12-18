@@ -1,7 +1,7 @@
 //! Common residue-pair tables (`evoguide.coevo.csv_pair_processor`).
 //!
 //! For every pair of gap-filtered columns, counts residue pairs and reports the
-//! reference pair (first sequence) and the most frequent non-reference pair under
+//! reference pair (the chosen reference sequence) and the most frequent non-reference pair under
 //! three exclusion rules. Ties go to the pair seen first in sequence order, as with
 //! Python's `Counter` + `max`.
 
@@ -50,7 +50,8 @@ fn idx(c: u8) -> usize {
 }
 
 /// Build the pair tables (`process_fasta_to_pair_tables`) for gap-filtered columns.
-pub fn pair_tables(aln: &Alignment, gap_cutoff: f64) -> PairTables {
+/// `reference` is the row index of the reference sequence.
+pub fn pair_tables(aln: &Alignment, gap_cutoff: f64, reference: usize) -> PairTables {
     let (n, ncol) = (aln.n, aln.ncol);
     // Upper-cased; anything else is a gap (amino_acid_to_int).
     let states: Vec<u8> = aln
@@ -80,7 +81,7 @@ pub fn pair_tables(aln: &Alignment, gap_cutoff: f64) -> PairTables {
         })
         .collect();
     // Ungapped reference position: residues (raw char != '-') up to and including the column.
-    let ref_raw = aln.row(0);
+    let ref_raw = aln.row(reference);
     let mut prefix = vec![0usize; ncol + 1];
     for c in 0..ncol {
         prefix[c + 1] = prefix[c] + (ref_raw[c] != b'-') as usize;
@@ -104,7 +105,7 @@ pub fn pair_tables(aln: &Alignment, gap_cutoff: f64) -> PairTables {
                     }
                     count[cell] += 1;
                 }
-                let (ra, rb) = (ci[0] as usize, cj[0] as usize);
+                let (ra, rb) = (ci[reference] as usize, cj[reference] as usize);
                 let ref_cell = ra * Q + rb;
                 let best = |keep: &dyn Fn(usize, usize) -> bool| -> Option<Top> {
                     let mut top: Option<(u32, u32, usize)> = None; // (count, first, cell)
@@ -170,7 +171,7 @@ impl PairTables {
     }
 
     /// CSV for one table, sorted by the non-reference pair frequency (descending,
-    /// stable; pandas' unstable sort may order ties differently).
+    /// stable, as in the CLI).
     pub fn to_csv(&self, table: PairTable) -> String {
         let tag = match table {
             PairTable::AllNonref => "nonref",

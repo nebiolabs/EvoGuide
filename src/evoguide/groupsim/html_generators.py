@@ -6,11 +6,12 @@ from GroupSim analysis results. All functions are pure and stateless.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Dict, List
 
 import pandas as pd
+
+from .._html import escape_script_text, script_json
 
 
 # =============================================================================
@@ -110,7 +111,6 @@ def generate_navigation(output_path: Path, pages: Dict[str, str]) -> Path:
 def generate_groupsim_1d_dashboard(
     results_df: pd.DataFrame,
     group_names: List[str],
-    fasta_content: str,
     output_path: Path
 ) -> Path:
     """Generate 1D single-position analysis dashboard.
@@ -118,7 +118,6 @@ def generate_groupsim_1d_dashboard(
     Args:
         results_df: DataFrame with 1D analysis results
         group_names: List of group names
-        fasta_content: FASTA file content
         output_path: Where to save the dashboard HTML
         
     Returns:
@@ -127,8 +126,8 @@ def generate_groupsim_1d_dashboard(
     template = read_template("groupsim_1d.html")
     
     # Convert data to JSON
-    results_json = results_df.to_json(orient="records")
-    group_names_json = json.dumps(group_names)
+    results_json = escape_script_text(results_df.to_json(orient="records"))
+    group_names_json = script_json(group_names)
     
     # Replace placeholders
     html = template.replace('{RESULTS_JSON}', results_json)
@@ -165,9 +164,9 @@ def generate_groupsim_2d_dashboard(
     popup_template = read_template("pair_matrix_popup.html")
     
     # Embed CSV data, FASTA content, and popup template in JavaScript
-    csv_escaped = json.dumps(csv_content)
-    fasta_escaped = json.dumps(fasta_content)
-    popup_escaped = json.dumps(popup_template)
+    csv_escaped = script_json(csv_content)
+    fasta_escaped = script_json(fasta_content)
+    popup_escaped = script_json(popup_template)
     
     html = template.replace(
         'const CSV_DATA = null;',

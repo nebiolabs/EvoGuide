@@ -18,6 +18,7 @@ from collections import Counter
 
 import pandas as pd
 
+from ..fasta import read_fasta
 from .groupsim_original import groupsim_original_scores as _original_scores, AMINO_ACIDS
 from .groupsim_mod import groupsim_original_scores as _mod_scores, BLOSUM62, IDENT
 from .groupsim_2D import groupsim_2d_scores as _2d_scores
@@ -61,26 +62,8 @@ class MSA:
 
     @classmethod
     def from_fasta(cls, fasta_path):
-        """Parse a FASTA file and return an MSA instance."""
-        names, sequences = [], []
-        current_name = None
-        current_seq = []
-
-        with open(fasta_path) as f:
-            for line in f:
-                line = line.rstrip()
-                if line.startswith(">"):
-                    if current_name is not None:
-                        sequences.append("".join(current_seq))
-                    current_name = line[1:].strip()
-                    names.append(current_name)
-                    current_seq = []
-                elif line:
-                    current_seq.append(line)
-
-        if current_name is not None:
-            sequences.append("".join(current_seq))
-
+        """Parse a FASTA file (see ``evoguide.fasta``) and return an MSA instance."""
+        names, sequences = read_fasta(fasta_path)
         return cls(sequences, names)
 
 
@@ -207,7 +190,8 @@ def score_1d(msa, groups, method="mod", similarity_matrix="default",
     # Map MSA columns to reference residue numbers
     ref_seq = _get_ref_seq(msa, ref_seq_name)
     ref_map = _ref_position_map(ref_seq)
-    df["ref_index"] = df["msa_index"].map(ref_map)
+    # Nullable integer: written as "65", or blank where the reference has a gap.
+    df["ref_index"] = df["msa_index"].map(ref_map).astype("Int64")
 
     if ref_positions_only:
         df = df[df["ref_index"].notna()].reset_index(drop=True)

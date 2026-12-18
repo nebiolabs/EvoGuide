@@ -1303,11 +1303,12 @@ function updateTable(data) {
 function downloadCSV() {
   if (!CSV_DATA) return;
   
+  // CSV_DATA includes the per-group pair counts (groupsim_2d_scores_with_counts.csv).
   const blob = new Blob([CSV_DATA], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'groupsim_2d_scores.csv';
+  a.download = 'groupsim_2d_scores_with_counts.csv';
   a.click();
 }
 

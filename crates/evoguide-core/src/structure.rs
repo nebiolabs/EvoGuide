@@ -65,7 +65,7 @@ pub enum Format {
 }
 
 impl Format {
-    /// From a file name (`.pdb` / `.cif`, as accepted by the CLI).
+    /// From a file name (`.pdb`/`.ent` or `.cif`/`.mmcif`, as accepted by the CLI).
     pub fn from_name(name: &str) -> Result<Format, Error> {
         let lower = name.to_ascii_lowercase();
         if lower.ends_with(".pdb") || lower.ends_with(".ent") {
@@ -74,7 +74,7 @@ impl Format {
             Ok(Format::Cif)
         } else {
             Err(Error::Input(format!(
-                "Unsupported structure format: {name}. Only .pdb and .cif files are supported."
+                "Unsupported structure format: {name}. Use a .pdb, .ent, .cif or .mmcif file."
             )))
         }
     }
@@ -355,10 +355,19 @@ pub fn parse_structure(
 }
 
 /// `structure_distances.csv`: minimum heavy-atom distance for residue pairs i < j,
-/// skipping same-chain pairs with |Δresseq| ≤ `min_sep`.
+/// skipping same-chain pairs with |Δresseq| ≤ `min_sep`. Labels are `V59`, or
+/// `A:V59` when the residues span more than one chain.
 pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
     use rayon::prelude::*;
     let n = residues.len();
+    let with_chain = residues.iter().any(|r| r.chain != residues[0].chain);
+    let label = |r: &Residue| {
+        if with_chain {
+            format!("{}:{}{}", r.chain, r.resname as char, r.resseq)
+        } else {
+            format!("{}{}", r.resname as char, r.resseq)
+        }
+    };
     let lines: Vec<String> = (0..n)
         .into_par_iter()
         .flat_map_iter(|i| {
@@ -384,15 +393,11 @@ pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
                         }
                     }
                 }
-                Some(format!(
-                    "{best:.3},{}{},{}{}\r\n",
-                    ri.resname as char, ri.resseq, rj.resname as char, rj.resseq
-                ))
+                Some(format!("{best:.3},{},{}\n", label(ri), label(rj)))
             })
         })
         .collect();
-    // Python's csv.writer terminates lines with \r\n.
-    let mut out = String::from("distance,residue_i,residue_j\r\n");
+    let mut out = String::from("distance,residue_i,residue_j\n");
     for l in lines {
         out.push_str(&l);
     }

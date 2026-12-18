@@ -38,9 +38,7 @@ from scipy import stats
 from scipy.spatial.distance import squareform
 import pandas as pd
 
-
-if 'CUDA_VISIBLE_DEVICES' not in os.environ:
-    os.environ['CUDA_VISIBLE_DEVICES'] = '1'
+from ..fasta import read_fasta
 
 # Amino acid alphabet (gap character "-" must be last)
 ALPHABET = "ARNDCQEGHILKMFPSTWYV-"
@@ -52,20 +50,9 @@ _aa2int = lambda x: _a2n.get(x, _a2n['-'])
 
 
 def parse_fasta(filename):
-    """Parse FASTA file into headers and sequences."""
-    header = []
-    sequence = []
-    lines = open(filename, "r")
-    for line in lines:
-        line = line.rstrip()
-        if line[0] == ">":
-            header.append(line[1:])
-            sequence.append([])
-        else:
-            sequence[-1].append(line)
-    lines.close()
-    sequence = [''.join(seq) for seq in sequence]
-    return np.array(header), np.array(sequence)
+    """Parse FASTA file into headers and sequences (see ``evoguide.fasta``)."""
+    headers, sequences = read_fasta(filename)
+    return np.array(headers), np.array(sequences)
 
 
 def str2int(x):
@@ -466,9 +453,7 @@ def run_gremlin_analysis(
             ref_idx = list(headers).index(ref_name)
             print(f"Using specified reference: {ref_name}")
         except ValueError:
-            print(f"Warning: Reference '{ref_name}' not found. Using first sequence: {headers[0]}")
-            ref_idx = 0
-            ref_name = headers[0]
+            raise ValueError(f"Reference sequence '{ref_name}' not found in alignment.") from None
     
     ref_seq = seqs[ref_idx]
     
@@ -535,7 +520,10 @@ def run_gremlin_analysis(
     pd_mtx["zscore"] = pd_mtx["zscore"].round(6)
     
     # Filter by sequence separation and sort
-    top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) > min_sep].sort_values("zscore", ascending=False)
+    # Stable sort: tied z-scores keep column-pair order (as in the browser engine).
+    top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) > min_sep].sort_values(
+        "zscore", ascending=False, kind="stable"
+    )
     
     # Convert to 1-based indexing for MSA positions
     top["msa_i"] = top["msa_i"] + 1

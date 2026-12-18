@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..fasta import read_fasta
+
 
 # FASTA / MSA helpers
 
@@ -27,27 +29,8 @@ ALPHABET = list(AMINO_ACID_TO_INDEX.keys())
 
 
 def parse_fasta(filename):
-    """Parse a FASTA file into headers and sequences arrays."""
-    headers = []
-    sequences = []
-
-    with open(filename, "r", encoding="utf-8") as handle:
-        current_sequence = []
-        for raw_line in handle:
-            line = raw_line.rstrip()
-            if not line:
-                continue
-            if line.startswith(">"):
-                if current_sequence:
-                    sequences.append("".join(current_sequence))
-                current_sequence = []
-                headers.append(line[1:])
-            else:
-                current_sequence.append(line)
-
-        if current_sequence:
-            sequences.append("".join(current_sequence))
-
+    """Parse a FASTA file into headers and sequences arrays (see ``evoguide.fasta``)."""
+    headers, sequences = read_fasta(filename)
     return np.array(headers), np.array(sequences)
 
 
@@ -70,7 +53,7 @@ def filter_gappy_positions(msa, gap_cutoff=0.5):
     return msa[:, non_gaps], non_gaps
 
 
-def build_msa(seqs, gap_cutoff=0.5, eff_cutoff=0.8):
+def build_msa(seqs, gap_cutoff=0.5):
     msa_original = strings_to_int_matrix(seqs)
     msa, kept_indices = filter_gappy_positions(msa_original, gap_cutoff=gap_cutoff)
 
@@ -143,17 +126,17 @@ def _write_pair_tables(df, output_dir, prefix):
     ]
 
     nonref_df = df[nonref_cols].copy()
-    nonref_df.sort_values("nonref_pair_freq", ascending=False, inplace=True)
+    nonref_df.sort_values("nonref_pair_freq", ascending=False, kind="stable", inplace=True)
     nonref_df.to_csv(nonref_path, index=False)
 
     pf_df = df[pf_cols].copy()
     pf_df = pf_df[pf_df["nonref_pf_pair_aa"].notna()]
-    pf_df.sort_values("nonref_pf_pair_freq", ascending=False, inplace=True)
+    pf_df.sort_values("nonref_pf_pair_freq", ascending=False, kind="stable", inplace=True)
     pf_df.to_csv(pf_path, index=False)
 
     ff_df = df[ff_cols].copy()
     ff_df = ff_df[ff_df["nonref_ff_pair_aa"].notna()]
-    ff_df.sort_values("nonref_ff_pair_freq", ascending=False, inplace=True)
+    ff_df.sort_values("nonref_ff_pair_freq", ascending=False, kind="stable", inplace=True)
     ff_df.to_csv(ff_path, index=False)
 
     return PairTablePaths(
@@ -169,9 +152,14 @@ def process_fasta_to_pair_tables(
     output_dir,
     prefix=None,
     gap_cutoff=0.5,
-    eff_cutoff=0.8,
+    ref_name=None,
 ):
-    """Generate common-pair CSV tables from a FASTA alignment."""
+    """Generate common-pair CSV tables from a FASTA alignment.
+
+    ``ref_name`` is the header of the reference sequence (default: the first one).
+    Tables are sorted by the non-reference pair frequency; ties keep column-pair
+    order.
+    """
 
     fasta_path = Path(fasta_path)
     output_dir = Path(output_dir)
@@ -183,7 +171,15 @@ def process_fasta_to_pair_tables(
 
     prefix = prefix or fasta_path.stem
 
-    msa_dict = build_msa(sequences, gap_cutoff=gap_cutoff, eff_cutoff=eff_cutoff)
+    if ref_name is None:
+        ref_idx = 0
+    else:
+        try:
+            ref_idx = list(headers).index(ref_name)
+        except ValueError:
+            raise ValueError(f"Reference sequence '{ref_name}' not found in alignment.") from None
+
+    msa_dict = build_msa(sequences, gap_cutoff=gap_cutoff)
     filtered_msa = msa_dict["msa"]
     kept_indices = msa_dict["kept_indices"]
 
@@ -193,7 +189,7 @@ def process_fasta_to_pair_tables(
     seq_array = np.array([list(seq) for seq in filtered_sequences])
 
     seq_length = seq_array.shape[1]
-    reference_sequence = sequences[0]
+    reference_sequence = sequences[ref_idx]
 
     total_positions = seq_length * (seq_length - 1) // 2
 
@@ -209,8 +205,8 @@ def process_fasta_to_pair_tables(
             counts_i = Counter(column_i)
             counts_j = Counter(column_j)
 
-            ref_i = column_i[0]
-            ref_j = column_j[0]
+            ref_i = column_i[ref_idx]
+            ref_j = column_j[ref_idx]
             ref_pair = f"{ref_i}/{ref_j}"
             ref_count = pair_counts.get(ref_pair, 0)
 

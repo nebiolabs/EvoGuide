@@ -172,7 +172,7 @@ async function runCoevo(req: Extract<WorkerRequest, { type: "coevo-run" }>) {
   let pairs: CoevoResult["pairs"];
   if (o.generatePairwise) {
     post({ type: "status", id: req.id, message: "Building pair tables…" });
-    const [none, excludeRef, excludeBoth] = job.pairTables(o.gapCutoff);
+    const [none, excludeRef, excludeBoth] = job.pairTables(o.gapCutoff, o.reference ?? undefined);
     pairs = { none, excludeRef, excludeBoth };
   }
   let distances: string | undefined;

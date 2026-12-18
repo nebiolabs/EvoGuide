@@ -153,6 +153,13 @@ evoguide-coevo alignment.fasta \
   --outdir coevo_results
 ```
 
+Use `--structure-chain all` to include every chain; residue labels then carry
+the chain ID (`A:V59`). Structure files can be `.pdb`, `.ent`, `.cif` or
+`.mmcif`.
+
+Alignments must be aligned FASTA with unique sequence names and sequences of
+equal length. Blank lines and whitespace inside sequence lines are ignored.
+
 ## GroupSim
 
 GroupSim sequence names must match the FASTA headers. Define groups in a CSV,

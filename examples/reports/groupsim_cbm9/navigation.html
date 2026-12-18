@@ -33,14 +33,8 @@
           if (iframe && !iframe.src && panel.dataset.src) {
             iframe.src = panel.dataset.src;
           }
-          if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({ type: 'resume' }, '*');
-          }
           panel.classList.add('active');
         } else {
-          if (iframe && iframe.contentWindow && iframe.src) {
-            iframe.contentWindow.postMessage({ type: 'pause' }, '*');
-          }
           panel.classList.remove('active');
         }
       });

@@ -2,8 +2,10 @@
 
 import csv
 import io
-import json
 from pathlib import Path
+
+from .._html import script_json
+from ..fasta import parse_fasta_text
 
 
 def _load_template(path):
@@ -26,34 +28,8 @@ def _inject_before_closing_script(html, injection):
     return f"{html[:idx]}{injection}\n{marker}{html[idx + len(marker):]}"
 
 
-def _escape_backticks(value):
-    return value.replace("`", "\\`")
-
-
 def _parse_fasta(text):
-    headers = []
-    sequences = []
-    current = []
-    header = None
-
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        if line.startswith(">"):
-            if header is not None:
-                sequences.append("".join(current))
-                current = []
-            header = line[1:].strip()
-            headers.append(header)
-        else:
-            if header is None:
-                continue
-            current.append(line.replace(" ", ""))
-
-    if header is not None:
-        sequences.append("".join(current))
-
+    headers, sequences = parse_fasta_text(text)
     return {
         "headers": headers,
         "sequences": sequences,
@@ -103,7 +79,7 @@ def generate_covariance_dashboard(
     injection = f"""
 
 // ===== PRELOADED COVARIANCE DATA =====
-const PRELOADED_COVARIANCE = {json.dumps(payload, ensure_ascii=False)};
+const PRELOADED_COVARIANCE = {script_json(payload)};
 
 document.addEventListener('DOMContentLoaded', function preloadCovarianceDashboard() {{
   try {{
@@ -191,7 +167,7 @@ def generate_pairs_dashboard(
     injection = f"""
 
 // ===== PRELOADED DASHBOARD DATA =====
-const PRELOADED_COMMON_PAIRS = {json.dumps(payload, ensure_ascii=False)};
+const PRELOADED_COMMON_PAIRS = {script_json(payload)};
 
 document.addEventListener('DOMContentLoaded', function preloadCommonPairs() {{
   try {{
@@ -242,9 +218,8 @@ def generate_single_site_dashboard(
 
     template = _load_template(template_path)
 
-    escaped_fasta = _escape_backticks(fasta_content)
     payload = {
-        "content": escaped_fasta,
+        "content": fasta_content,
         "filename": fasta_name,
     }
 
@@ -268,7 +243,7 @@ document.addEventListener('DOMContentLoaded', function preloadGremlinCouplings()
     injection = f"""
 
 // ===== PRELOADED SINGLE-SITE DATA =====
-const PRELOADED_SINGLE_SITE = {json.dumps(payload, ensure_ascii=False)};
+const PRELOADED_SINGLE_SITE = {script_json(payload)};
 
 // Provide fallbacks for helpers removed during sanitization
 if (typeof setupTooltipPositioning !== 'function') {{
@@ -430,7 +405,7 @@ def generate_network_dashboard(
     injection = f"""
 
 // ===== PRELOADED NETWORK DATA =====
-const PRELOADED_NETWORK_DATA = {json.dumps(payload, ensure_ascii=False)};
+const PRELOADED_NETWORK_DATA = {script_json(payload)};
 
 document.addEventListener('DOMContentLoaded', function preloadNetworkData() {{
   try {{
@@ -519,9 +494,9 @@ def generate_groupsim_builder_dashboard(
             f"Reference sequence '{ref_name}' not found in alignment. "
         )
     
-    headers_json = json.dumps(fasta_info["headers"], ensure_ascii=False)
-    sequences_json = json.dumps(fasta_info["sequences"], ensure_ascii=False)
-    ref_name_json = json.dumps(ref_name, ensure_ascii=False)  # null if None
+    headers_json = script_json(fasta_info["headers"])
+    sequences_json = script_json(fasta_info["sequences"])
+    ref_name_json = script_json(ref_name)  # null if None
 
     html = template.replace("{MSA_HEADERS_JSON}", headers_json)
     html = html.replace("{MSA_SEQUENCES_JSON}", sequences_json)

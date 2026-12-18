@@ -32,4 +32,20 @@ fn distances_match_python() {
 fn rejects_unknown_extension() {
     assert!(Format::from_name("model.xyz").is_err());
     assert_eq!(Format::from_name("1ABC.CIF").unwrap(), Format::Cif);
+    assert_eq!(Format::from_name("model.mmcif").unwrap(), Format::Cif);
+    assert_eq!(Format::from_name("pdb1abc.ent").unwrap(), Format::Pdb);
+}
+
+#[test]
+fn multi_chain_labels_carry_chain() {
+    let text = fixture("mini.pdb");
+    let all = distances_csv(&parse_structure(&text, Format::Pdb, None).unwrap(), 0);
+    let a_only = distances_csv(
+        &parse_structure(&text, Format::Pdb, Some(&["A".to_string()])).unwrap(),
+        0,
+    );
+    let row = |csv: &str| csv.lines().nth(1).unwrap().to_string();
+    assert!(row(&all).contains(",A:"), "{}", row(&all));
+    assert!(!row(&a_only).contains(':'), "{}", row(&a_only));
+    assert!(!all.contains('\r'));
 }

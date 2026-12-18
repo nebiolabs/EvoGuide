@@ -31,7 +31,6 @@ class AnalysisConfig:
     column_gap_cutoff: float = 0.3
     cons_win_len: int = 3
     lamb: float = 0.7
-    max_position: Optional[int] = None
     normalize_scores: bool = False
     ref_positions_only: bool = False
     include_gaps_in_scoring: bool = False
@@ -151,16 +150,11 @@ class GroupSimPipeline:
         csv_path = self.data_dir / "groupsim_1d_scores.csv"
         df_to_save.to_csv(csv_path, index=False)
         
-        # Read FASTA content
-        fasta_path = self.data_dir / "alignment.fasta"
-        fasta_content = fasta_path.read_text(encoding="utf-8")
-        
         # Generate dashboard
         dashboard_path = self.output_dir / "groupsim_1d_dashboard.html"
         generate_groupsim_1d_dashboard(
             results_df=results_df,
             group_names=group_names,
-            fasta_content=fasta_content,
             output_path=dashboard_path
         )
         
@@ -295,7 +289,7 @@ def main():
     gs_group.add_argument(
         "--max-position",
         type=int,
-        help="Maximum position to include in results"
+        help=argparse.SUPPRESS,  # deprecated: never had any effect
     )
     gs_group.add_argument(
         "--no-normalize",
@@ -308,10 +302,22 @@ def main():
         help="Only analyze positions that are not gaps in the reference sequence"
     )
     gs_group.add_argument(
+        "--scoring-method",
+        choices=["mod", "original"],
+        default="mod",
+        help="GroupSim scoring variant for 1D scores (default: mod)"
+    )
+    gs_group.add_argument(
         "--similarity-matrix",
         choices=["default", "blosum62"],
         default="default",
-        help="Amino acid similarity matrix for scoring (default: identity; blosum62: BLOSUM62). Only applies to the 'mod' scoring method."
+        help="Amino acid similarity matrix for 1D scoring (default: identity; blosum62: BLOSUM62). "
+             "Used by both scoring methods; 2D scoring always uses identity."
+    )
+    gs_group.add_argument(
+        "--include-gaps-in-scoring",
+        action="store_true",
+        help="Treat gaps as a residue type when scoring 1D columns (default: off)"
     )
     
     # Output
@@ -346,6 +352,7 @@ def main():
         cons_win_len = config_data.get('cons_win_len', 3)
         lamb = config_data.get('lamb', 0.7)
         max_position = config_data.get('max_position')
+        include_gaps_in_scoring = bool(config_data.get('include_gaps_in_scoring', False))
         normalize_scores = not config_data.get('no_normalize', False)
         ref_positions_only = config_data.get('ref_positions_only', False)
         scoring_method = config_data.get('scoring_method', 'mod')
@@ -386,13 +393,21 @@ def main():
         cons_win_len = args.cons_win_len
         lamb = args.lamb
         max_position = args.max_position
+        include_gaps_in_scoring = args.include_gaps_in_scoring
         normalize_scores = not args.no_normalize
         ref_positions_only = args.ref_positions_only
-        scoring_method = getattr(args, 'scoring_method', 'mod')
-        similarity_matrix = getattr(args, 'similarity_matrix', 'default')
+        scoring_method = args.scoring_method
+        similarity_matrix = args.similarity_matrix
     
     if len(groups) < 2:
         parser.error("At least two groups are required")
+
+    if max_position is not None:
+        print("Warning: --max-position / max_position is deprecated and has no effect.", file=sys.stderr)
+    if scoring_method not in ("mod", "original"):
+        parser.error(f"scoring_method must be 'mod' or 'original', not {scoring_method!r}")
+    if similarity_matrix not in ("default", "blosum62"):
+        parser.error(f"similarity_matrix must be 'default' or 'blosum62', not {similarity_matrix!r}")
     
     # Create configuration
     config = AnalysisConfig(
@@ -400,9 +415,9 @@ def main():
         column_gap_cutoff=column_gap_cutoff,
         cons_win_len=cons_win_len,
         lamb=lamb,
-        max_position=max_position,
         normalize_scores=normalize_scores,
         ref_positions_only=ref_positions_only,
+        include_gaps_in_scoring=include_gaps_in_scoring,
         scoring_method=scoring_method,
         similarity_matrix=similarity_matrix,
     )

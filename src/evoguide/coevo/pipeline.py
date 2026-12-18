@@ -29,38 +29,15 @@ from .html_generators import (
     generate_single_site_dashboard,
 )
 from .distances import parse_pdb_file, write_csv as write_distances_csv
+from ..fasta import read_fasta
+
+# Columns kept at higher gap cutoffs are too gappy to give reliable coevolution scores.
+MAX_GAP_CUTOFF = 0.9
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-
-def read_fasta(path):
-    """Read a FASTA file and return (headers, sequences)."""
-    headers = []
-    sequences = []
-    current = []
-    current_header = None
-
-    with open(path, "r", encoding="utf-8") as handle:
-        for raw_line in handle:
-            line = raw_line.strip()
-            if not line:
-                continue
-            if line.startswith(">"):
-                if current_header is not None:
-                    sequences.append("".join(current))
-                    current = []
-                current_header = line[1:].strip()
-                headers.append(current_header)
-            else:
-                current.append(line.replace(" ", ""))
-
-        if current_header is not None:
-            sequences.append("".join(current))
-
-    return headers, sequences
 
 
 def read_csv_rows(path):
@@ -102,12 +79,33 @@ class PipelineOutputs:
 
 
 
+def validate_args(args):
+    """Check option values; raises ValueError with a user-facing message."""
+    if args.gap_cutoff > MAX_GAP_CUTOFF:
+        raise ValueError(
+            f"gap_cutoff={args.gap_cutoff} exceeds the maximum allowed value of {MAX_GAP_CUTOFF}. "
+            "High gap cutoffs keep very gappy columns that produce unreliable coevolution scores. "
+            f"Please set gap_cutoff to {MAX_GAP_CUTOFF} or lower."
+        )
+
+
+def structure_chains(chain):
+    """``--structure-chain`` value -> list of chain IDs, or None for all chains."""
+    if chain is None or chain.strip() == "" or chain.strip().lower() == "all":
+        return None
+    return [chain.strip()]
+
+
 def run_pipeline(args):
     """Run the full coevolution analysis pipeline and generate all dashboards."""
+
+    validate_args(args)
 
     fasta_path = Path(args.fasta).resolve()
     if not fasta_path.exists():
         raise FileNotFoundError(f"FASTA file not found: {fasta_path}")
+    # Fail early on malformed input (blank-line, duplicate-header and length checks).
+    read_fasta(fasta_path)
 
     output_dir = Path(args.outdir).resolve() if args.outdir else Path("report").resolve()
     data_dir = output_dir / "data"
@@ -151,7 +149,7 @@ def run_pipeline(args):
         else:
             print(f"Computing pairwise residue distances from structure file ({structure_path.suffix})")
             try:
-                chains = [args.structure_chain] if args.structure_chain else None
+                chains = structure_chains(args.structure_chain)
                 residues = parse_pdb_file(str(structure_path), chains=chains)
                 if not residues:
                     if chains:
@@ -201,7 +199,7 @@ def run_pipeline(args):
             output_dir=data_dir,
             prefix="pairs",
             gap_cutoff=args.gap_cutoff,
-            eff_cutoff=args.eff_cutoff,
+            ref_name=args.ref_name,
         )
 
         csv_tables = {
@@ -371,8 +369,10 @@ def build_parser():
 
     parser.add_argument("fasta", help="Input FASTA alignment file")
     parser.add_argument("--outdir", help="Output directory (default: ../outdir relative to input FASTA)")
-    parser.add_argument("--structure", help="Optional structure file for distance calculations (PDB or CIF format)")
-    parser.add_argument("--structure-chain", default="A", help="Chain to use from structure file")
+    parser.add_argument("--structure",
+                        help="Optional structure file for distance calculations (.pdb, .ent, .cif or .mmcif)")
+    parser.add_argument("--structure-chain", default="A",
+                        help="Chain to use from structure file ('all' for every chain)")
     parser.add_argument("--structure-min-sep", type=int, default=0,
                         help="Minimum sequence separation for structure distance pairs")
     parser.add_argument("--config", type=Path,
@@ -429,14 +429,11 @@ def main():
             if key in config_data:
                 setattr(args, key, config_data[key])
 
-    _MAX_GAP_CUTOFF = 0.9
-    if args.gap_cutoff > _MAX_GAP_CUTOFF:
-        print(f"\nERROR: gap_cutoff={args.gap_cutoff} exceeds the maximum allowed value of {_MAX_GAP_CUTOFF}.")
-        print(f"       High gap cutoffs keep very gappy columns that produce unreliable coevolution scores.")
-        print(f"       Please set gap_cutoff to {_MAX_GAP_CUTOFF} or lower.")
+    try:
+        run_pipeline(args)
+    except ValueError as e:
+        print(f"\nERROR: {e}", file=sys.stderr)
         raise SystemExit(1)
-
-    outputs = run_pipeline(args)
 
 
 if __name__ == "__main__":

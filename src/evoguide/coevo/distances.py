@@ -16,9 +16,15 @@ THREE_TO_ONE = {
 }
 ALLOWED_ONE = set(THREE_TO_ONE.values())
 
+PDB_SUFFIXES = (".pdb", ".ent")
+CIF_SUFFIXES = (".cif", ".mmcif")
+
 
 def parse_pdb_file(pdb_path, chains=None):
-    """Parse structure file (PDB or CIF) and return list of residues with heavy atom coords.
+    """Parse a structure file and return a list of residues with heavy-atom coords.
+
+    The format is chosen by extension: ``.pdb``/``.ent`` (PDB) or
+    ``.cif``/``.mmcif`` (mmCIF).
 
     If *chains* is provided (iterable of chain ids), only residues on those
     chains are returned.
@@ -26,14 +32,17 @@ def parse_pdb_file(pdb_path, chains=None):
     pdb_path = Path(pdb_path)
     suffix = pdb_path.suffix.lower()
 
-    if suffix == ".cif":
+    if suffix in CIF_SUFFIXES:
         cif_file = pdbx.CIFFile.read(str(pdb_path))
         structure = pdbx.get_structure(cif_file, model=1)
-    elif suffix == ".pdb":
+    elif suffix in PDB_SUFFIXES:
         pdb_file = pdb.PDBFile.read(str(pdb_path))
         structure = pdb_file.get_structure(model=1)
     else:
-        raise ValueError(f"Unsupported file format: {suffix}. Only .pdb and .cif files are supported.")
+        raise ValueError(
+            f"Unsupported structure format: {pdb_path.name}. "
+            "Use a .pdb, .ent, .cif or .mmcif file."
+        )
 
     # Remove solvent, hetero atoms, and hydrogens
     structure = structure[~bts.filter_solvent(structure)]
@@ -69,11 +78,20 @@ def parse_pdb_file(pdb_path, chains=None):
     return result
 
 
+def residue_label(residue, with_chain):
+    """``V59``, or ``A:V59`` when the output covers more than one chain."""
+    label = f"{residue['resname']}{residue['resseq']}"
+    return f"{residue['chain']}:{label}" if with_chain else label
+
+
 def pairwise_distances(residues, min_sep=0):
     """Yield pairwise distances (i<j) between residues.
 
-    Distance is the minimum distance between all heavy-atom pairs.
+    Distance is the minimum distance between all heavy-atom pairs. Labels carry
+    the chain ID (``A:V59``) when the residues span more than one chain, so
+    residues with the same number on different chains stay distinct.
     """
+    with_chain = len({r["chain"] for r in residues}) > 1
     n = len(residues)
     for i in range(n):
         ri = residues[i]
@@ -92,15 +110,15 @@ def pairwise_distances(residues, min_sep=0):
                     if d < min_dist:
                         min_dist = d
 
-            label_i = f"{ri['resname']}{ri['resseq']}"
-            label_j = f"{rj['resname']}{rj['resseq']}"
+            label_i = residue_label(ri, with_chain)
+            label_j = residue_label(rj, with_chain)
             yield (f"{min_dist:.3f}", label_i, label_j)
 
 
 def write_csv(residues, out_path, min_sep=0):
     """Write pairwise distances to CSV."""
     with open(out_path, "w", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["distance", "residue_i", "residue_j"])
         for row in pairwise_distances(residues, min_sep):
             writer.writerow(row)
@@ -108,9 +126,9 @@ def write_csv(residues, out_path, min_sep=0):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compute pairwise residue distances from a structure file (PDB or CIF)."
+        description="Compute pairwise residue distances from a structure file (.pdb, .ent, .cif or .mmcif)."
     )
-    parser.add_argument("pdb", help="Input structure file (PDB or CIF format)")
+    parser.add_argument("pdb", help="Input structure file (.pdb, .ent, .cif or .mmcif)")
     parser.add_argument("-o", "--output", help="Output CSV file")
     parser.add_argument("--min_sep", type=int, default=0,
                         help="Minimum sequence separation to include pairs (default: 0)")

@@ -569,8 +569,6 @@ pub struct Row1d {
 pub struct Result1d {
     pub group_names: Vec<String>,
     pub rows: Vec<Row1d>,
-    /// pandas prints `ref_index` as float when any scored column maps to a reference gap.
-    pub ref_index_is_float: bool,
 }
 
 /// `score_1d` from the adapter: ranked rows with reference mapping and counts.
@@ -601,18 +599,13 @@ pub fn score_1d(
     });
     let group_names = groups.iter().map(|g| g.0.clone()).collect();
     if rows.is_empty() {
-        return Ok(Result1d {
-            group_names,
-            rows,
-            ref_index_is_float: false,
-        });
+        return Ok(Result1d { group_names, rows });
     }
     let reference = msa.reference_row(o.reference.as_deref())?;
     let refnum = msa.ref_numbers(reference);
     for r in rows.iter_mut() {
         r.ref_index = refnum[r.msa_index - 1];
     }
-    let ref_index_is_float = rows.iter().any(|r| r.ref_index.is_none());
     if o.ref_positions_only {
         rows.retain(|r| r.ref_index.is_some());
     }
@@ -630,11 +623,7 @@ pub fn score_1d(
             })
             .collect();
     }
-    Ok(Result1d {
-        group_names,
-        rows,
-        ref_index_is_float,
-    })
+    Ok(Result1d { group_names, rows })
 }
 
 fn counts_json(c: &[u32; Q]) -> String {
@@ -652,12 +641,9 @@ fn counts_json(c: &[u32; Q]) -> String {
 }
 
 impl Result1d {
+    /// Integer reference number, or blank where the reference has a gap.
     fn ref_text(&self, r: &Row1d) -> String {
-        match r.ref_index {
-            None => String::new(),
-            Some(v) if self.ref_index_is_float => format!("{v}.0"),
-            Some(v) => v.to_string(),
-        }
+        r.ref_index.map(|v| v.to_string()).unwrap_or_default()
     }
 
     /// `data/groupsim_1d_scores.csv` exactly as the CLI writes it.
@@ -696,11 +682,10 @@ impl Result1d {
             .rows
             .iter()
             .map(|r| {
-                let refv = match r.ref_index {
-                    None => "null".to_string(),
-                    Some(v) if self.ref_index_is_float => format!("{v}.0"),
-                    Some(v) => v.to_string(),
-                };
+                let refv = r
+                    .ref_index
+                    .map(|v| v.to_string())
+                    .unwrap_or_else(|| "null".to_string());
                 let mut s = format!(
                     "{{\"rank\":{},\"msa_index\":{},\"ref_index\":{},\"jsd\":{},\"score\":{}",
                     r.rank,

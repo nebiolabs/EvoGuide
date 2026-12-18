@@ -127,6 +127,9 @@ def pairs_fixtures():
         lines += [h, s]
     (out / "input.fasta").write_text("\n".join(lines) + "\n")
     process_fasta_to_pair_tables(out / "input.fasta", out, prefix="pairs", gap_cutoff=0.5)
+    # Non-first reference (the record with the lowercase residue and the X).
+    process_fasta_to_pair_tables(out / "input.fasta", out, prefix="pairs_ref3", gap_cutoff=0.5,
+                                 ref_name=records[3][0][1:].strip())
     del msa
 
 

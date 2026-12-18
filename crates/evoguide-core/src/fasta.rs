@@ -1,8 +1,10 @@
 //! FASTA alignment parsing.
 //!
-//! Mirrors `evoguide.coevo.coevo_analysis.parse_fasta` + `str2int`: characters are
-//! kept as written (no upper-casing) and anything outside `ARNDCQEGHILKMFPSTWYV`
-//! encodes as a gap, exactly like the TensorFlow CLI.
+//! Same rules as the CLI's shared parser (`evoguide.fasta`): blank lines are
+//! ignored, whitespace inside sequence lines is removed, and duplicate headers or
+//! ragged sequences are errors. [`Alignment::encode`] mirrors `str2int`: characters
+//! are kept as written (no upper-casing) and anything outside
+//! `ARNDCQEGHILKMFPSTWYV` encodes as a gap, exactly like the TensorFlow CLI.
 
 use crate::Error;
 
@@ -58,7 +60,8 @@ impl Alignment {
 }
 
 /// Parse FASTA bytes. Blank lines are ignored; whitespace inside sequence lines is
-/// removed. All sequences must have the same non-zero length.
+/// removed. Headers must be unique, and all sequences must have the same non-zero
+/// length.
 pub fn parse_fasta(bytes: &[u8]) -> Result<Alignment, Error> {
     let mut headers: Vec<String> = Vec::new();
     let mut raw: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -115,6 +118,15 @@ pub fn parse_fasta(bytes: &[u8]) -> Result<Alignment, Error> {
         ));
     }
     finish(current_len, &mut ncol, headers.len())?;
+    let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (k, h) in headers.iter().enumerate() {
+        if let Some(first) = seen.insert(h.as_str(), k + 1) {
+            return Err(Error::Input(format!(
+                "duplicate FASTA header '{h}' (sequences {first} and {}); every sequence needs a unique name",
+                k + 1
+            )));
+        }
+    }
     let ncol = ncol.unwrap();
     let n = headers.len();
     debug_assert_eq!(raw.len(), n * ncol);
@@ -172,6 +184,12 @@ mod tests {
         assert_eq!(aln.ncol, 6);
         assert_eq!(aln.row(0), b"AC-DEF");
         assert_eq!(aln.encode()[..6], [0, 4, 20, 3, 6, 13]);
+    }
+
+    #[test]
+    fn rejects_duplicate_headers() {
+        let err = parse_fasta(b">a\nACD\n>b\nACD\n>a\nACD\n").unwrap_err();
+        assert!(err.to_string().contains("duplicate FASTA header 'a' (sequences 1 and 3)"));
     }
 
     #[test]
