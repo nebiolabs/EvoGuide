@@ -1,7 +1,5 @@
 # EvoGuide
 
-Version 0.1
-
 EvoGuide is a bioinformatics toolkit for analyzing protein multiple-sequence
 alignments. It provides command-line tools for coevolution analysis and
 functional divergence scoring, and generates interactive HTML reports.
@@ -17,7 +15,8 @@ conda activate evoguide
 python -m pip install -e .
 ```
 
-Run either command-line tool with `--help` to see its options:
+Run either command-line tool with `--help` to see its options, or `--version`
+to see which EvoGuide version is installed:
 
 ```bash
 evoguide-coevo --help
@@ -31,6 +30,9 @@ evoguide-groupsim --help
 - [Program descriptions](#program-descriptions)
 - [Requirements and installation](#requirements-and-installation)
 - [Examples](#examples)
+- [Output files](#output-files)
+- [Citing EvoGuide](#citing-evoguide)
+- [Development](#development)
 - [License](#license)
 
 # Overview and key features
@@ -61,11 +63,13 @@ and a `data/` subdirectory with analysis tables.
 - `notebooks/`: research and results-reproduction notebooks.
 - `webapp/`: static GitHub Pages app running both tools in the browser.
 - `crates/`: Rust analysis engine used by the web app (WebAssembly).
+- `containers/`: Apptainer definition with both command-line tools.
+- `tests/`: Python test suite.
 - `docs/`: notes, including CLI behaviours worth revisiting.
-- `coevolution/` and `groupsim/`: legacy scripts and container workflows.
 
-Notebook data and script paths are relative to the repository root; run the
-notebooks with the repository root as the working directory.
+The notebooks import the installed `evoguide` package, and their data paths are
+relative to the repository root: run them with the repository root as the
+working directory, in the `evoguide` environment.
 
 # Program descriptions
 
@@ -96,6 +100,17 @@ When the EvoGuide package is available from Bioconda, install it with:
 
 ```bash
 conda install -c conda-forge -c bioconda evoguide
+```
+
+## Containers
+
+`containers/evoguide.def` builds an Apptainer (Singularity) image with both
+tools. Build it from the repository root:
+
+```bash
+apptainer build evoguide.sif containers/evoguide.def
+apptainer run evoguide.sif coevo alignment.fasta --outdir coevo_results
+apptainer run evoguide.sif groupsim alignment.fasta --groups-file groups.csv --outdir groupsim_results
 ```
 
 # Examples
@@ -265,6 +280,93 @@ every option except `--outdir` is then read from the file:
 By default, GroupSim runs both 1D and 2D analysis. Add `--skip-2d` to run only
 the 1D analysis.
 
+## Repeating a run
+
+Every output folder holds `data/run_parameters.json`, with the EvoGuide version,
+the names of the input files and every analysis option. Pass it to `--config` to
+repeat the run with the same options (the input files are still given on the
+command line):
+
+```bash
+evoguide-groupsim alignment.fasta --config results/data/run_parameters.json --outdir results_again
+```
+
+Its `parameters` object, on its own, is also a valid `--config` file, and a
+starting point for writing one.
+
+# Output files
+
+Open `navigation.html` in a browser: it holds every report page in tabs and
+shows the EvoGuide version that made them. The `data/` folder holds the results
+as files.
+
+## `evoguide-coevo`
+
+| File | Contents |
+| --- | --- |
+| `navigation.html` | Tabs for all the pages below |
+| `coevo_dashboard.html` | Ranked coevolving column pairs, with the N<sub>eff</sub>/L depth banner |
+| `network.html` | Coevolution network; with `--structure`, coloured by residue distance |
+| `single_site_dashboard.html` | Residue frequencies and coupling partners of each position |
+| `pairs_dashboard.html` | Residue combinations at each column pair (`--generate-pairwise`) |
+| `groupsim_builder.html` | Define sequence groups and score them with GroupSim in the page |
+| `data/coevolution_contacts.csv` | Every scored pair: `msa_i`, `msa_j` (alignment columns), `zscore`, `ref_i`, `ref_j` (reference residue numbers) |
+| `data/gremlin_couplings.npz` | The full coupling z-score tensor (see [Alignment depth](#alignment-depth-neffl)) |
+| `data/gremlin_couplings.json` | The same as JSON (`--couplings-json`) |
+| `data/structure_distances.csv` | `distance`, `residue_i`, `residue_j` from the structure (`--structure`) |
+| `data/pairs_pairs_*.csv` | Pair tables behind the pairs dashboard (`--generate-pairwise`) |
+| `data/alignment_depth.json` | N<sub>eff</sub>, reference length L and N<sub>eff</sub>/L |
+
+## `evoguide-groupsim`
+
+| File | Contents |
+| --- | --- |
+| `navigation.html` | Tabs for the pages below |
+| `groupsim_1d_dashboard.html` | Positions ranked by GroupSim score |
+| `groupsim_2d_dashboard.html` | Position pairs ranked by score (not with `--skip-2d`) |
+| `data/groupsim_1d_scores.csv` | `rank`, `msa_index`, `ref_index`, `jsd`, `score`, and residue counts per group |
+| `data/groupsim_2d_scores.csv` | `msa_index`, `ref_index` (column pairs) and `score` (not with `--skip-2d`) |
+| `data/groupsim_2d_scores_with_counts.csv` | The same, with residue counts per group, as the 2D dashboard reads it |
+
+## Both tools
+
+| File | Contents |
+| --- | --- |
+| `data/alignment.fasta` | The alignment as analysed |
+| `data/alignment_original.fasta` | The file as supplied, when insertions were removed from it |
+| `data/alignment_summary.json` | How the alignment was read (see [Alignment input](#alignment-input)) |
+| `data/run_parameters.json` | EvoGuide version, input file names and every option (see [Repeating a run](#repeating-a-run)) |
+
+The web app writes the same files into its downloadable zip.
+
+# Citing EvoGuide
+
+See [CITATION.cff](CITATION.cff). Please also cite the methods EvoGuide
+implements:
+
+- **GroupSim:** Capra JA and Singh M. Characterization and prediction of
+  residues determining protein functional specificity. *Bioinformatics*
+  24(13):1473–1480, 2008.
+- **GREMLIN:** Kamisetty H, Ovchinnikov S and Baker D. Assessing the utility of
+  coevolution-based residue–residue contact predictions in a sequence- and
+  structure-rich era. *PNAS* 110(39):15674–15679, 2013; and Balakrishnan S,
+  Kamisetty H, Carbonell JG, Lee SI and Langmead CJ. Learning generative models
+  for protein fold families. *Proteins* 79(4):1061–1078, 2011.
+
+# Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, the tests and
+linters, how to change an analysis in both implementations, and the release
+checklist. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
 # License
 
-EvoGuide is distributed under the MIT License. See [LICENSE](LICENSE).
+Copyright (C) 2026 New England Biolabs
+
+EvoGuide is free software, distributed under the GNU General Public License,
+version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+
+EvoGuide includes GroupSim code by Capra and Singh, licensed under GPL-2.0 or
+later, and is adapted from GREMLIN code by Sergey Ovchinnikov. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for these and the other
+third-party components and datasets.

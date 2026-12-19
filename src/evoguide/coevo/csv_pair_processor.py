@@ -12,7 +12,6 @@ import pandas as pd
 
 from ..fasta import read_fasta
 
-
 # FASTA / MSA helpers
 
 
@@ -214,7 +213,6 @@ def process_fasta_to_pair_tables(
     seq_length = seq_array.shape[1]
     reference_sequence = sequences[ref_idx]
 
-    total_positions = seq_length * (seq_length - 1) // 2
 
     pair_records = []
 

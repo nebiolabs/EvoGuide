@@ -47,7 +47,7 @@ def parse_pdb_file(pdb_path, chains=None):
 
     # Remove solvent, hetero atoms, and hydrogens
     structure = structure[~bts.filter_solvent(structure)]
-    structure = structure[structure.hetero == False]
+    structure = structure[~structure.hetero]
     structure = structure[structure.element != "H"]
 
     chain_set = set(chains) if chains is not None else None

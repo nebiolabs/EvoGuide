@@ -1,0 +1,65 @@
+# Apptainer image with both EvoGuide command-line tools.
+#
+# Build from the repository root (the %files paths are relative to it):
+#
+#   apptainer build evoguide.sif containers/evoguide.def
+#
+# Run:
+#
+#   apptainer run evoguide.sif coevo alignment.fasta --outdir coevo_results
+#   apptainer run evoguide.sif groupsim alignment.fasta --groups-file groups.csv
+#   apptainer exec evoguide.sif evoguide-coevo --help
+
+Bootstrap: docker
+From: python:3.10-slim-bookworm
+
+%files
+    pyproject.toml /opt/evoguide/pyproject.toml
+    README.md /opt/evoguide/README.md
+    LICENSE /opt/evoguide/LICENSE
+    THIRD_PARTY_NOTICES.md /opt/evoguide/THIRD_PARTY_NOTICES.md
+    src /opt/evoguide/src
+
+%post
+    set -eu
+    export PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+    python -m pip install /opt/evoguide
+    # Keep the licence files; the installed package no longer needs the source.
+    rm -rf /opt/evoguide/src /opt/evoguide/build /opt/evoguide/pyproject.toml
+    echo "org.opencontainers.image.version $(python -c 'import evoguide; print(evoguide.__version__)')" >> "$APPTAINER_LABELS"
+
+%environment
+    export PYTHONDONTWRITEBYTECODE=1
+    # Quieten TensorFlow's start-up messages; set to 0 to see them.
+    export TF_CPP_MIN_LOG_LEVEL="${TF_CPP_MIN_LOG_LEVEL:-2}"
+
+%runscript
+    case "${1:-}" in
+        coevo) shift; exec evoguide-coevo "$@" ;;
+        groupsim) shift; exec evoguide-groupsim "$@" ;;
+        --version) exec evoguide-coevo --version ;;
+        *)
+            echo "usage: apptainer run evoguide.sif {coevo|groupsim} [options]" >&2
+            echo "       apptainer run evoguide.sif coevo --help" >&2
+            exit 2
+            ;;
+    esac
+
+%test
+    evoguide-coevo --version
+    evoguide-groupsim --version
+
+%labels
+    org.opencontainers.image.title EvoGuide
+    org.opencontainers.image.source https://github.com/nebiolabs/EvoGuide
+    org.opencontainers.image.licenses GPL-3.0-or-later
+
+%help
+    EvoGuide: coevolution (GREMLIN) and functional divergence (GroupSim)
+    analysis of protein multiple-sequence alignments.
+
+    apptainer run evoguide.sif coevo alignment.fasta --outdir coevo_results
+    apptainer run evoguide.sif groupsim alignment.fasta --groups-file groups.csv --outdir groupsim_results
+
+    Run either tool with --help for every option. Sources and documentation:
+    https://github.com/nebiolabs/EvoGuide

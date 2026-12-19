@@ -238,7 +238,7 @@ impl PairTables {
                 t.map(|t| (r, t))
             })
             .collect();
-        sel.sort_by(|a, b| b.1.count.cmp(&a.1.count));
+        sel.sort_by_key(|s| std::cmp::Reverse(s.1.count));
         let mut out = String::with_capacity(sel.len() * 110 + 400);
         out.push_str(&csv_line(&header));
         out.push('\n');

@@ -3,6 +3,10 @@ GREMLIN Analysis Module
 Extracted from GREM_MME.ipynb for standalone pipeline usage.
 
 Performs MRF (Markov Random Field) analysis on MSA to generate contact predictions.
+
+``run_gremlin_analysis(fasta_path, ...)`` runs the complete GREMLIN analysis and
+returns a ``pd.DataFrame`` of contact predictions with columns msa_i, msa_j,
+zscore, ref_i, ref_j.
 """
 
 #   ----------------------------------------------------------------------------
@@ -11,36 +15,25 @@ Performs MRF (Markov Random Field) analysis on MSA to generate contact predictio
 #   can do whatever you want with this stuff. If we meet some day, and you think
 #   this stuff is worth it, you can buy me a beer in return.  Sergey Ovchinnikov
 #   ----------------------------------------------------------------------------
- 
-"""
-Run complete GREMLIN analysis pipeline.
-
-Input
--------
-fasta_path : str
-    Path to input FASTA file
-
-Returns
--------
-pd.DataFrame
-    Contact predictions with columns: msa_i, msa_j, zscore, ref_i, ref_j
-"""
 
 import os
 import sys
-# Suppress TensorFlow INFO and WARNING logs for cleaner error outputs
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import numpy as np
-import tensorflow.compat.v1 as tf
-tf.disable_eager_execution()
-tf.get_logger().setLevel('ERROR')
+import pandas as pd
 from scipy import stats
 from scipy.spatial.distance import squareform
-import pandas as pd
 
 from ..fasta import read_fasta
 from .couplings import compute_couplings
+
+# Suppress TensorFlow INFO and WARNING logs for cleaner error output. This must
+# be set before TensorFlow is imported; an existing setting is kept.
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+import tensorflow.compat.v1 as tf  # noqa: E402
+
+tf.disable_eager_execution()
+tf.get_logger().setLevel("ERROR")
 
 # Amino acid alphabet (gap character "-" must be last)
 ALPHABET = "ARNDCQEGHILKMFPSTWYV-"
@@ -48,7 +41,10 @@ STATES = len(ALPHABET)
 
 
 _a2n = dict((a, n) for n, a in enumerate(ALPHABET))
-_aa2int = lambda x: _a2n.get(x, _a2n['-'])
+
+
+def _aa2int(x):
+    return _a2n.get(x, _a2n['-'])
 
 
 def parse_fasta(filename):
@@ -222,7 +218,7 @@ def GREMLIN(msa,
             w=None,
             ignore_gap=True):
     """Fit MRF (Markov Random Field) parameters given MSA."""
-    
+
     # Reset TensorFlow graph
     tf.reset_default_graph()
 
@@ -271,7 +267,9 @@ def GREMLIN(msa,
     PLL = tf.reduce_sum(MSA_weights * PLL) / tf.reduce_sum(MSA_weights)
 
     # Regularization
-    L2 = lambda x: tf.reduce_sum(tf.square(x))
+    def L2(x):
+        return tf.reduce_sum(tf.square(x))
+
     L2_V = lam_v * L2(V)
     L2_W = lam_w * L2(W) * 0.5
 
@@ -323,7 +321,9 @@ def GREMLIN(msa,
             sess.run(W_tmp.assign(w * 0.5))
 
         # Compute loss across all data
-        get_loss = lambda: np.round(sess.run(loss, feed(True)) * msa["neff"], 2)
+        def get_loss():
+            return np.round(sess.run(loss, feed(True)) * msa["neff"], 2)
+
 
         print(f"Starting loss: {get_loss()}")
         for i in range(opt_iter):
@@ -435,10 +435,10 @@ def run_gremlin_analysis(
     pd.DataFrame
         Contact predictions with columns: msa_i, msa_j, zscore, ref_i, ref_j
     """
-    
+
     # Parse FASTA
     headers, seqs = parse_fasta(fasta_path)
-    
+
     # Determine reference sequence
     if ref_name is None:
         ref_idx = 0
@@ -450,12 +450,12 @@ def run_gremlin_analysis(
             print(f"Using specified reference: {ref_name}")
         except ValueError:
             raise ValueError(f"Reference sequence '{ref_name}' not found in alignment.") from None
-    
+
     ref_seq = seqs[ref_idx]
-    
+
     # Build MSA
     msa = mk_msa(seqs, gap_cutoff=gap_cutoff, eff_cutoff=eff_cutoff)
-    
+
     # Filter on reference if requested
     if filter_on_ref:
         original_ncol = msa['ncol']
@@ -471,7 +471,7 @@ def run_gremlin_analysis(
         msa['v_idx'] = msa['v_idx'][mask]
         msa['ncol'] = msa['msa'].shape[1]
         print(f"Filtered MSA from {original_ncol} to {msa['ncol']} columns based on reference gaps")
-    
+
     depth = alignment_depth(msa, ref_seq, ref_name, eff_cutoff, gap_cutoff, filter_on_ref)
     summary, warning = depth_messages(depth)
     print(summary)
@@ -513,46 +513,46 @@ def run_gremlin_analysis(
         opt_rate=opt_rate,
         ignore_gap=ignore_gap
     )
-    
+
     # Carried on the MRF so the pipeline can write data/alignment_depth.json and
     # put the banner on the dashboard; the scoring code ignores the extra key.
     mrf["depth"] = depth
 
     # Generate contact matrix
     mtx = get_mtx(mrf)
-    
+
     # Build dataframe
     cols = ["msa_i", "msa_j", "zscore"]
     pd_mtx = pd.DataFrame(mtx, columns=cols)
-    
+
     # Round zscore
     pd_mtx["zscore"] = pd_mtx["zscore"].round(6)
-    
+
     # Filter by sequence separation and sort
     # One min_sep rule everywhere: keep pairs at least min_sep columns apart.
     # Stable sort: tied z-scores keep column-pair order (as in the browser engine).
     top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) >= min_sep].sort_values(
         "zscore", ascending=False, kind="stable"
     )
-    
+
     # Convert to 1-based indexing for MSA positions
     top["msa_i"] = top["msa_i"] + 1
     top["msa_j"] = top["msa_j"] + 1
-    
+
     # Map MSA positions to reference sequence positions
     msa_to_ref = {}
     ref_pos = 0  # 1-based ungapped position in reference
-    
+
     for msa_col in range(len(ref_seq)):
         if ref_seq[msa_col] != '-':
             ref_pos += 1
             msa_to_ref[msa_col + 1] = f"{ref_seq[msa_col]}{ref_pos}"  # 1-based MSA position
         else:
             msa_to_ref[msa_col + 1] = "-"  # Gap in reference
-    
+
     # Add reference position columns
     top["ref_i"] = top["msa_i"].map(lambda x: msa_to_ref.get(x, "-"))
     top["ref_j"] = top["msa_j"].map(lambda x: msa_to_ref.get(x, "-"))
 
-    
+
     return top, mrf

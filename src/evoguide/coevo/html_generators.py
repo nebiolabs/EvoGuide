@@ -2,6 +2,7 @@
 
 import csv
 import io
+from html import escape
 from pathlib import Path
 
 from .._html import script_json
@@ -9,7 +10,7 @@ from ..fasta import parse_fasta_text
 
 
 def _load_template(path):
-    with open(path, "r", encoding="utf-8") as handle:
+    with open(path, encoding="utf-8") as handle:
         return handle.read()
 
 
@@ -348,9 +349,12 @@ def generate_navigation(
     output_path,
     pages,
     template_path=None,
-    timestamp="",
+    generated_by="",
 ):
-    """Create a navigation shell for the generated dashboards using a template."""
+    """Create a navigation shell for the generated dashboards using a template.
+
+    ``generated_by`` labels the tab bar, e.g. "EvoGuide 1.0.0 (command line)".
+    """
 
     if template_path is None:
         template_path = Path(__file__).parent / "templates" / "navigation_template.html"
@@ -389,6 +393,7 @@ def generate_navigation(
 
     html = template.replace("{{TAB_BUTTONS}}", tab_buttons)
     html = html.replace("{{TAB_CONTENTS}}", tab_contents)
+    html = html.replace("{{GENERATED_BY}}", escape(generated_by))
 
     return _write_output(output_path, html)
 
@@ -495,13 +500,13 @@ def generate_groupsim_builder_dashboard(
     template = _load_template(template_path)
 
     fasta_info = _parse_fasta(fasta_content)
-    
+
     # Validate ref_name if provided
     if ref_name is not None and ref_name not in fasta_info["headers"]:
         raise ValueError(
             f"Reference sequence '{ref_name}' not found in alignment. "
         )
-    
+
     headers_json = script_json(fasta_info["headers"])
     sequences_json = script_json(fasta_info["sequences"])
     ref_name_json = script_json(ref_name)  # null if None

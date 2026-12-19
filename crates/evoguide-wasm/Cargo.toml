@@ -3,6 +3,7 @@ name = "evoguide-wasm"
 description = "WebAssembly bindings for the EvoGuide browser app"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 
 [lib]

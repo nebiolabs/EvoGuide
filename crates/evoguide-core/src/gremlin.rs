@@ -133,7 +133,7 @@ pub fn init_v(msa: &ModelMsa, opts: &GremlinOptions) -> Vec<f32> {
     }
     let mut v: Vec<f32> = freq.iter().map(|&f| (f + pseudo).ln() as f32).collect();
     if opts.lam_v > 0.0 {
-        for row in v.chunks_exact_mut(A) {
+        for row in v.as_chunks_mut::<A>().0 {
             let mean = row.iter().map(|&x| x as f64).sum::<f64>() / A as f64;
             row.iter_mut().for_each(|x| *x = (*x as f64 - mean) as f32);
         }
@@ -197,7 +197,7 @@ pub fn fit(msa: &ModelMsa, opts: &GremlinOptions, progress: &mut Progress) -> Op
             .par_chunks(n * A)
             .zip(g_v.par_chunks_mut(A))
             .for_each(|(rj, gj)| {
-                for r in rj.chunks_exact(A) {
+                for r in rj.as_chunks::<A>().0 {
                     for b in 0..A {
                         gj[b] += r[b] as f64;
                     }
@@ -491,6 +491,7 @@ mod tests {
     use super::*;
 
     /// Full loss (PLL + regularisation) at given parameters, via the forward pass.
+    #[allow(clippy::too_many_arguments)]
     fn total_loss(
         states: &[u8],
         n: usize,

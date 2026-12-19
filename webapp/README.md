@@ -120,10 +120,11 @@ npm run test:e2e                       # full app in headless Chrome, both tools
 ```
 
 `test:e2e` loads `examples/structures/1XPB.pdb` unless given `--structure
-other.pdb` (or `--structure none`), and compares the downloaded
+other.pdb` (or `--structure none`). It compares the downloaded
 `alignment_summary.json` and `structure_distances.csv` byte for byte with the
-example reports, so rebuild those (`examples/rebuild_examples.sh`) after changing
-either output.
+example reports, and `run_parameters.json` with theirs (allowing for the options
+the test sets differently). Rebuild the examples (`examples/rebuild_examples.sh`)
+after changing any of these outputs.
 
 Regenerate the golden fixtures with
 `python crates/evoguide-core/tests/golden/generate.py`, run in the `evoguide`

@@ -1,6 +1,9 @@
 """Shared argparse pieces for the EvoGuide command-line tools."""
 
 import argparse
+import sys
+
+from . import __version__
 
 
 class HelpFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescriptionHelpFormatter):
@@ -14,3 +17,20 @@ class HelpFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescript
         if action.default is None or action.default is False:
             return action.help
         return super()._get_help_string(action)
+
+
+def add_version_argument(parser):
+    """Add ``--version``, which prints ``<prog> <version>`` and exits."""
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+
+
+def run_cli(main):
+    """Call ``main()``; report input errors (bad values, unreadable files) without a traceback.
+
+    Other exceptions are bugs, and keep their traceback.
+    """
+    try:
+        main()
+    except (ValueError, OSError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        raise SystemExit(1) from None

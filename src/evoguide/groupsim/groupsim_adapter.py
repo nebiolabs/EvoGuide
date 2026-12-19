@@ -20,9 +20,11 @@ import pandas as pd
 
 from ..fasta import read_fasta
 from . import defaults
-from .groupsim_original import groupsim_original_scores as _original_scores, AMINO_ACIDS
-from .groupsim_mod import groupsim_original_scores as _mod_scores, BLOSUM62, IDENT
 from .groupsim_2D import groupsim_2d_scores as _2d_scores
+from .groupsim_mod import BLOSUM62, IDENT
+from .groupsim_mod import groupsim_original_scores as _mod_scores
+from .groupsim_original import AMINO_ACIDS
+from .groupsim_original import groupsim_original_scores as _original_scores
 
 # All standard amino acids (no gap character), sorted for consistent ordering
 ALL_AMINO_ACIDS = sorted(set(AMINO_ACIDS) - {"-"})

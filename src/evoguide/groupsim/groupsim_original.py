@@ -44,17 +44,16 @@ GroupSim Original (Capra & Singh 2008)
 """
 
 import math
-from typing import Dict, List, Optional, Sequence
+from collections.abc import Sequence
 
 from . import defaults
 
-
-AMINO_ACIDS: List[str] = [
+AMINO_ACIDS: list[str] = [
     "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
     "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V", "-",
 ]
 
-AMINO_ACIDS_NOGAP: List[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
+AMINO_ACIDS_NOGAP: list[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
 
 
 def _identity_matrix(n):
@@ -115,7 +114,7 @@ def _norm_01(score_list):
     mini = min(vals)
     maxi = max(vals)
     rng = float(maxi - mini)
-    out: List[Optional[float]] = []
+    out: list[float | None] = []
     for s in score_list:
         if s is None:
             out.append(None)
@@ -156,7 +155,7 @@ def _js_divergence(col1, col2 = "", include_gaps_in_scoring = False):
             fc2 = fc2 + [0.001]
     if len(fc1) != len(fc2):
         return -1.0
-    
+
 
     r = [0.5 * a + 0.5 * b for a, b in zip(fc1, fc2)]
     d = 0.0
@@ -271,7 +270,7 @@ def _matrix_sum_pairs(groups, matrix = IDENT, include_gaps_in_scoring = False):
 
 def groupsim_original_scores(
     alignment: Sequence[str],
-    gids_to_seqs: Dict[str, Sequence[int]],
+    gids_to_seqs: dict[str, Sequence[int]],
     *,
     group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF,
     column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF,
@@ -320,10 +319,10 @@ def groupsim_original_scores(
 
     scores = []
     ncol = len(alignment[0])
-    
+
     for i in range(ncol):
         col = _get_column(i, alignment)
-        groups: List[str] = []
+        groups: list[str] = []
         for gid in gids_to_seqs_norm:
             groups.append("".join(col[seq_num] for seq_num in gids_to_seqs_norm[gid]))
 

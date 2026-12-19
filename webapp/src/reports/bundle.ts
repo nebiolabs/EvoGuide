@@ -15,6 +15,7 @@ import {
   scriptJson,
   singleSiteDashboard,
 } from "./generators";
+import { type CoevoRun, type GroupSimRun, coevoRunParameters, groupsimRunParameters } from "./provenance";
 
 export interface ReportPage {
   /** Tab label. */
@@ -105,7 +106,8 @@ async function zipFiles(entries: ZipEntry[], onProgress?: (f: number) => void): 
 }
 
 /** `originalText`: the alignment as uploaded; `fastaText`: as analysed. */
-export function coevoReport(result: CoevoResult, fastaText: string, originalText: string, structureName: string | null, referenceName: string | null): Report {
+export function coevoReport(result: CoevoResult, fastaText: string, originalText: string, run: CoevoRun): Report {
+  const referenceName = run.options.reference;
   const couplings = new CouplingStore(result.couplings);
   window.__evoguideCouplings = () => couplings.gremlinData();
   const data = new Map<string, string>();
@@ -145,11 +147,14 @@ export function coevoReport(result: CoevoResult, fastaText: string, originalText
   ];
   if (pairs) pages.push({ label: "Pairs", file: "pairs_dashboard.html", html: pairs });
   pages.push({ label: "GroupSim", file: "groupsim_builder.html", html: builder });
-  void structureName;
 
   const zip = (options: ZipOptions, onProgress?: (f: number) => void) => {
     const entries: ZipEntry[] = [];
     for (const [name, text] of data) entries.push([`data/${name}`, () => text]);
+    entries.push([
+      "data/run_parameters.json",
+      () => coevoRunParameters(run, { mode: options.couplings, topK: options.topK, json: options.couplingsJson }),
+    ]);
     entries.push(["data/gremlin_couplings.npz", () => couplings.npzChunks(), true]);
     if (options.couplingsJson) entries.push(["data/gremlin_couplings.json", () => couplings.jsonChunks()]);
     const embedded = () =>
@@ -182,9 +187,10 @@ export function coevoReport(result: CoevoResult, fastaText: string, originalText
   return { pages, data, zip, couplings } as Report & { couplings: CouplingStore };
 }
 
-export function groupsimReport(result: GroupSimResult, fastaText: string, originalText: string): Report {
+export function groupsimReport(result: GroupSimResult, fastaText: string, originalText: string, run: GroupSimRun): Report {
   const data = new Map<string, string>();
   alignmentFiles(data, fastaText, originalText, result.alignment);
+  data.set("run_parameters.json", groupsimRunParameters(run));
   data.set("groupsim_1d_scores.csv", result.csv1d);
   if (result.csv2d) data.set("groupsim_2d_scores.csv", result.csv2d);
   if (result.csv2dCounts) data.set("groupsim_2d_scores_with_counts.csv", result.csv2dCounts);

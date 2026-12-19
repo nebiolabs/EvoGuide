@@ -1,0 +1,12 @@
+# Text files are stored and checked out with LF line endings.
+* text=auto eol=lf
+
+# Binary data.
+*.npz binary
+*.xlsx binary
+*.sif binary
+
+# Inputs with CRLF line endings, kept byte for byte: they test CRLF parsing.
+crates/evoguide-core/tests/fixtures/groupsim/groups2.csv -text
+crates/evoguide-core/tests/fixtures/groupsim/groups3.tsv -text
+examples/alignments/groupsim/cbm9_groups.csv -text

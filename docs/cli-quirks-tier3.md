@@ -144,13 +144,9 @@ synthetic fixture is now its own residue.
 
 ## Also open
 
-- `coevolution/bin/` and `groupsim/bin/` are older, diverged copies of
-  `src/evoguide/` (26 tracked files, including their own `templates/`) that
-  received none of the recent fixes -- so the security fix for `</script>` in a
-  FASTA header (cli-quirks R7) is missing from those template copies. Deleting
-  them was recommended; the user has not decided, so ask first. Nothing packages
-  them: neither `pyproject.toml`, `bioconda/meta.yaml` nor
-  `coevolution/apptainer.def` refers to them.
+- Done 2026-12-19: the stale copies `coevolution/bin/` and `groupsim/bin/` were
+  deleted; the notebooks now import `evoguide.groupsim`, and
+  `containers/evoguide.def` replaces their apptainer files.
 - Rows in cli-quirks.md marked "matches" are deliberate and were reviewed: C1, C3,
   C5, G11, S5, T5, G6, G8, G9, R2. Do not "fix" them without discussing it -- some
   reproduce the published GREMLIN and GroupSim methods on purpose.

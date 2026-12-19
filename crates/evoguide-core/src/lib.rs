@@ -3,6 +3,10 @@
 //! Pure-Rust ports of the `evoguide` Python CLI analyses, built natively for tests
 //! and benchmarks and as WebAssembly (via `evoguide-wasm`) for the browser app.
 
+// The numeric kernels index several parallel arrays with one loop variable, as
+// the Python reference does; iterator chains would obscure the correspondence.
+#![allow(clippy::needless_range_loop)]
+
 pub mod coevo;
 pub mod fasta;
 pub mod gremlin;

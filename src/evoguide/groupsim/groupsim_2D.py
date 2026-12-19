@@ -30,17 +30,16 @@ Only  seems useful with very large groups (1000+ sequences per group)
 """
 
 import math
-from typing import Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from . import defaults
 
-
-AMINO_ACIDS: List[str] = [
+AMINO_ACIDS: list[str] = [
     "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
     "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V", "-",
 ]
 
-AMINO_ACIDS_NOGAP: List[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
+AMINO_ACIDS_NOGAP: list[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
 
 
 def _validate_alignment(alignment):
@@ -78,7 +77,7 @@ def _norm_01(score_list):
     mini = min(vals)
     maxi = max(vals)
     rng = float(maxi - mini)
-    out: List[Optional[float]] = []
+    out: list[float | None] = []
     for s in score_list:
         if s is None:
             out.append(None)
@@ -213,14 +212,14 @@ def _cons_window_score_2d(pair_scores, alignment, window_len, lam):
 
 def groupsim_2d_scores(
     alignment: Sequence[str],
-    gids_to_seqs: Dict[str, Sequence[int]],
+    gids_to_seqs: dict[str, Sequence[int]],
     *,
     group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF,
     column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF,
     map_scores_to_01: bool = defaults.NORMALIZE_SCORES,
     cons_win_len: int = defaults.CONS_WIN_LEN,
     lamb: float = defaults.LAMB,
-) -> Dict[Tuple[int, int], Optional[float]]:
+) -> dict[tuple[int, int], float | None]:
     """
     Score all pairs of alignment columns using 2D GroupSim.
 
@@ -278,7 +277,7 @@ def groupsim_2d_scores(
                 col_ok[i] = False
                 break
 
-    scores: Dict[Tuple[int, int], Optional[float]] = {}
+    scores: dict[tuple[int, int], float | None] = {}
 
     for c1 in range(ncol):
         for c2 in range(c1 + 1, ncol):

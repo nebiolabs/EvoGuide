@@ -187,6 +187,7 @@ async function loadCoevoText(text: string, name: string) {
 
 initDepthTooltips();
 initTips();
+$("app-version").textContent = __EVOGUIDE_VERSION__;
 
 let preflightTimer = 0;
 async function preflight() {
@@ -295,10 +296,15 @@ $("coevo-run").addEventListener("click", async () => {
     const r = m.result;
     (window as unknown as { __lastTimings: unknown }).__lastTimings = r.timings;
     setStatus("coevo", `Done in ${fmtTime((performance.now() - started) / 1000)}.`, 1);
-    const ref = options.reference;
     // Report templates (and inlined d3) are loaded on first use.
     const { coevoReport } = await import("../reports/bundle");
-    const report = coevoReport(r, r.processedFasta, uploaded, coevo.structure?.name ?? null, ref);
+    const report = coevoReport(r, r.processedFasta, uploaded, {
+      alignmentName: coevo.name,
+      structureName: coevo.structure?.name ?? null,
+      structureChain: chain || null,
+      structureMinSep: Math.round(num("coevo-structure-min-sep")),
+      options,
+    });
     const summary =
       `${r.prepared.n.toLocaleString()} sequences · ${r.prepared.l} modeled columns · N<sub>eff</sub> ${r.prepared.neff.toFixed(1)} · ` +
       `L ${r.prepared.depth.reference_length.toLocaleString()} reference residues · ${depthBadge(r.prepared.depth)} · ` +
@@ -316,7 +322,7 @@ $("coevo-cancel").addEventListener("click", () => engine.cancel());
 
 // ---------------------------------------------------------------- GroupSim --
 
-const gs = { text: "", name: "", headers: [] as string[] };
+const gs = { text: "", name: "", headers: [] as string[], groupsFile: null as string | null };
 
 function groupRows(): HTMLElement[] {
   return Array.from($("gs-groups").querySelectorAll<HTMLElement>(".group"));
@@ -432,6 +438,7 @@ onFile("gs-groups-file", async (f) => {
     else throw new Error(`Unsupported file format '${f.name}'. Accepted formats: .xlsx, .csv, .tsv, .txt`);
     const m = await engine.request<Extract<WorkerMessage, { type: "groups" }>>({ type: "parse-groups", text, delimiter });
     setGroups(m.groups);
+    gs.groupsFile = f.name;
     $("gs-groups-name").textContent = `${f.name} · ${m.groups.length} groups`;
   } catch (error) {
     setStatus("gs", (error as Error).message, 0, true);
@@ -445,6 +452,7 @@ $("gs-demo").addEventListener("click", async () => {
     ["Sub1", gs.headers.filter((h) => h.includes(" Sub1 "))],
     ["Sub2", gs.headers.filter((h) => h.includes(" Sub2 "))],
   ]);
+  gs.groupsFile = null;
   $("gs-groups-name").textContent = "Example groups: CBM9 subfamilies 1 and 2";
 });
 
@@ -472,9 +480,11 @@ $("gs-run").addEventListener("click", async () => {
   setStatus("gs", "Starting…", 0.05);
   const started = performance.now();
   const uploaded = gs.text;
+  const groups = currentGroups();
+  const options = gsOptions();
   try {
     const m = await engine.request<Extract<WorkerMessage, { type: "groupsim-result" }>>(
-      { type: "groupsim-run", fasta: encoder.encode(uploaded).buffer as ArrayBuffer, name: gs.name, groups: currentGroups(), options: gsOptions() },
+      { type: "groupsim-run", fasta: encoder.encode(uploaded).buffer as ArrayBuffer, name: gs.name, groups, options },
       (msg) => {
         if (msg.type === "status") setStatus("gs", msg.message, 0.5);
       },
@@ -485,7 +495,8 @@ $("gs-run").addEventListener("click", async () => {
       `${r.groupNames.length} groups (${r.groupNames.join(", ")}) · ${r.rows1d.toLocaleString()} scored positions` +
       (r.rows2d !== undefined ? ` · ${r.rows2d.toLocaleString()} scored position pairs` : "");
     const { groupsimReport } = await import("../reports/bundle");
-    showResults("GroupSim reports", summary, [], groupsimReport(r, r.processedFasta, uploaded), null);
+    const report = groupsimReport(r, r.processedFasta, uploaded, { alignmentName: gs.name, groupsFile: gs.groupsFile, groups, options });
+    showResults("GroupSim reports", summary, [], report, null);
   } catch (error) {
     if (error instanceof CancelledError) setStatus("gs", "Stopped.", 0);
     else setStatus("gs", (error as Error).message, 0, true);

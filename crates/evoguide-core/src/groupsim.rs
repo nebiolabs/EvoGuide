@@ -852,7 +852,7 @@ pub fn score_2d(
         })
         .collect();
     // Python iterates pairs in (c1, c2) order and sorts stably by rounded score.
-    rows.sort_by(|a, b| (a.msa_i, a.msa_j).cmp(&(b.msa_i, b.msa_j)));
+    rows.sort_by_key(|r| (r.msa_i, r.msa_j));
     rows.sort_by(|a, b| {
         b.score
             .partial_cmp(&a.score)

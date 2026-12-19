@@ -1,12 +1,12 @@
 """
-Pipeline to generate the full coevolution dashboard.
+Pipeline to generate the full coevolution dashboard (the ``evoguide-coevo`` command).
 
 Usage:
-    python pipeline.py <fasta> [options]
+    evoguide-coevo <fasta> [options]
 
 Example:
-    python pipeline.py test.fasta
-    python pipeline.py my_alignment.fasta --opt-iter 200 --output results/
+    evoguide-coevo alignment.fasta --outdir coevo_results
+    evoguide-coevo alignment.fasta --opt-iter 200 --structure model.cif --outdir coevo_results
 """
 
 import argparse
@@ -16,11 +16,15 @@ import shutil
 import sys
 from pathlib import Path
 
-THIS_DIR = Path(__file__).resolve().parent
-
-from .coevo_analysis import run_gremlin_analysis, parse_fasta
+from .._cli import HelpFormatter, add_version_argument, run_cli
+from .._html import script_json
+from .._provenance import config_options, file_name, generator, write_run_parameters
+from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
+from .coevo_analysis import parse_fasta, run_gremlin_analysis
 from .couplings import DEFAULT_TOPK, EMBED_MODES, compute_couplings
-from .csv_pair_processor import PairTablePaths, process_fasta_to_pair_tables
+from .csv_pair_processor import process_fasta_to_pair_tables
+from .distances import parse_pdb_file
+from .distances import write_csv as write_distances_csv
 from .html_generators import (
     generate_covariance_dashboard,
     generate_groupsim_builder_dashboard,
@@ -29,13 +33,32 @@ from .html_generators import (
     generate_pairs_dashboard,
     generate_single_site_dashboard,
 )
-from .distances import parse_pdb_file, write_csv as write_distances_csv
-from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
-from .._cli import HelpFormatter
-from .._html import script_json
+
+THIS_DIR = Path(__file__).resolve().parent
 
 # Columns kept at higher gap cutoffs are too gappy to give reliable coevolution scores.
 MAX_GAP_CUTOFF = 0.9
+
+# Analysis options a --config file may set, with their types, in the order
+# data/run_parameters.json lists them.
+CONFIG_OPTIONS = {
+    "lowercase": str,
+    "ref_name": str,
+    "gap_cutoff": float,
+    "eff_cutoff": float,
+    "lam_v": float,
+    "lam_w": float,
+    "opt_iter": int,
+    "opt_rate": float,
+    "min_sep": int,
+    "filter_on_ref": bool,
+    "generate_pairwise": bool,
+    "structure_chain": str,
+    "structure_min_sep": int,
+    "couplings": str,
+    "couplings_topk": int,
+    "couplings_json": bool,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -45,7 +68,7 @@ MAX_GAP_CUTOFF = 0.9
 
 def read_csv_rows(path):
     """Read a CSV file and return a list of rows (each row is a list of strings)."""
-    with open(path, "r", encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return [row for row in csv.reader(handle)]
 
 
@@ -103,6 +126,14 @@ def structure_chains(chain):
     return [chain.strip()]
 
 
+def run_parameters(args):
+    """The analysis options of a run, as data/run_parameters.json records them."""
+    params = {key: getattr(args, key) for key in CONFIG_OPTIONS}
+    chains = structure_chains(params["structure_chain"])
+    params["structure_chain"] = "all" if chains is None else chains[0]
+    return params
+
+
 def run_pipeline(args):
     """Run the full coevolution analysis pipeline and generate all dashboards."""
 
@@ -131,6 +162,12 @@ def run_pipeline(args):
         shutil.copy2(fasta_path, data_dir / "alignment_original.fasta")
     (data_dir / "alignment_summary.json").write_text(
         json.dumps(report.to_dict(), indent=1), encoding="utf-8"
+    )
+    write_run_parameters(
+        data_dir,
+        "evoguide-coevo",
+        inputs={"alignment": fasta_path.name, "structure": file_name(args.structure)},
+        parameters=run_parameters(args),
     )
     fasta_text = fasta_copy.read_text(encoding="utf-8")
 
@@ -273,7 +310,7 @@ def run_pipeline(args):
             except ValueError:
                 raise ValueError(
                     f"Reference sequence '{args.ref_name}' not found in alignment. "
-                )
+                ) from None
 
         couplings = compute_couplings(
             mrf=gremlin_mrf,
@@ -370,7 +407,7 @@ def run_pipeline(args):
         pages["pairs"] = pairs_html.name
     pages["groupsim"] = groupsim_builder_html.name
 
-    generate_navigation(output_path=navigation_html, pages=pages)
+    generate_navigation(output_path=navigation_html, pages=pages, generated_by=generator())
 
     return PipelineOutputs(
         fasta_copy=fasta_copy,
@@ -396,6 +433,7 @@ def build_parser():
         description="Generate the combined coevolution dashboard bundle (runs coevolution analysis internally)",
         formatter_class=HelpFormatter,
     )
+    add_version_argument(parser)
 
     parser.add_argument("fasta", help="Input FASTA alignment file")
     parser.add_argument("--outdir", help="Output directory (default: report, in the current directory)")
@@ -412,7 +450,8 @@ def build_parser():
                              "them, 'auto' works it out from the file")
     parser.add_argument("--config", type=Path,
                         help="JSON file of option values, keyed by option name with underscores "
-                             "(e.g. \"gap_cutoff\": 0.6); they override the command line")
+                             "(e.g. \"gap_cutoff\": 0.6); they override the command line. A "
+                             "data/run_parameters.json from an earlier run works too")
     parser.add_argument("--generate-pairwise", action="store_true",
                         help="Also write the Pairs dashboard and CSV tables of the residue "
                              "combinations that occur together at each pair of columns, ranked by "
@@ -461,37 +500,26 @@ def build_parser():
     return parser
 
 
-def main():
+def apply_config(args, config_data):
+    """Set the options a --config JSON object gives (CONFIG_OPTIONS) on ``args``."""
+    for key, kind in CONFIG_OPTIONS.items():
+        if key in config_data:
+            value = config_data[key]
+            setattr(args, key, value if value is None and kind is str else kind(value))
+
+
+def _main():
     parser = build_parser()
     args = parser.parse_args()
-
     if args.config:
-        with open(args.config, "r") as f:
-            config_data = json.load(f)
+        with open(args.config, encoding="utf-8") as f:
+            apply_config(args, config_options(json.load(f)))
+    print(generator())
+    run_pipeline(args)
 
-        float_keys = ("gap_cutoff", "eff_cutoff", "lam_v", "lam_w", "opt_rate")
-        int_keys = ("opt_iter", "min_sep", "structure_min_sep", "couplings_topk")
-        bool_keys = ("generate_pairwise", "filter_on_ref", "couplings_json")
-        str_keys = ("ref_name", "structure_chain", "lowercase", "couplings")
 
-        for key in float_keys:
-            if key in config_data:
-                setattr(args, key, float(config_data[key]))
-        for key in int_keys:
-            if key in config_data:
-                setattr(args, key, int(config_data[key]))
-        for key in bool_keys:
-            if key in config_data:
-                setattr(args, key, bool(config_data[key]))
-        for key in str_keys:
-            if key in config_data:
-                setattr(args, key, config_data[key])
-
-    try:
-        run_pipeline(args)
-    except ValueError as e:
-        print(f"\nERROR: {e}", file=sys.stderr)
-        raise SystemExit(1)
+def main():
+    run_cli(_main)
 
 
 if __name__ == "__main__":

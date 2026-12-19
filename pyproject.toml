@@ -1,18 +1,27 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "evoguide"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Evolutionary sequence analysis toolkit: coevolution (GREMLIN) and functional divergence (GroupSim) dashboards"
 readme = "README.md"
-license = { text = "MIT" }
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.10"
+authors = [
+    { name = "Sean Johnson" },
+    { name = "Alexander Kohler" },
+]
 keywords = ["bioinformatics", "coevolution", "groupsim", "MSA", "protein"]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 
@@ -20,16 +29,28 @@ dependencies = [
     "numpy<2",
     "pandas",
     "scipy<1.15",
-    "biopython",
     "biotite",
     "openpyxl",
     "tensorflow-cpu==2.10.0; platform_system == 'Linux'",
     "tensorflow-cpu; platform_system != 'Linux'",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.urls]
+Source = "https://github.com/nebiolabs/EvoGuide"
+Issues = "https://github.com/nebiolabs/EvoGuide/issues"
+Changelog = "https://github.com/nebiolabs/EvoGuide/blob/main/CHANGELOG.md"
+
 [project.scripts]
 evoguide-coevo    = "evoguide.coevo.pipeline:main"
 evoguide-groupsim = "evoguide.groupsim.pipeline:main"
+
+[tool.setuptools.dynamic]
+# One version for the package; tests/test_version.py checks that Cargo.toml and
+# webapp/package.json agree with it.
+version = { attr = "evoguide.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -37,3 +58,23 @@ where = ["src"]
 [tool.setuptools.package-data]
 "evoguide.coevo"    = ["templates/*.html"]
 "evoguide.groupsim" = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = ["notebooks", "webapp/node_modules", "target"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # line length is the formatter's job
+    "B905",  # zip(strict=): the zipped sequences are validated to match beforehand,
+             # and strict= would change behaviour in the vendored GroupSim code
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["evoguide"]

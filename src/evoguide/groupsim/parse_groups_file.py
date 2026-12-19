@@ -18,9 +18,7 @@ Supported formats:
 from __future__ import annotations
 
 import csv
-import re
 from pathlib import Path
-from typing import Dict, List
 
 
 def _sanitize_cell(value) -> str:
@@ -34,7 +32,7 @@ def _sanitize_cell(value) -> str:
     return s
 
 
-def _groups_from_rows(rows: List[List[str]]) -> Dict[str, List[str]]:
+def _groups_from_rows(rows: list[list[str]]) -> dict[str, list[str]]:
     """Convert a list of rows (header + data) into a groups dictionary.
 
     Parameters
@@ -55,11 +53,11 @@ def _groups_from_rows(rows: List[List[str]]) -> Dict[str, List[str]]:
     if not any(header):
         raise ValueError("Groups file has no group names in the header row")
 
-    groups: Dict[str, List[str]] = {}
+    groups: dict[str, list[str]] = {}
     for col_idx, group_name in enumerate(header):
         if not group_name:
             continue  # skip unnamed columns
-        members: List[str] = []
+        members: list[str] = []
         for row in rows[1:]:
             if col_idx < len(row):
                 member = _sanitize_cell(row[col_idx])
@@ -77,7 +75,7 @@ def _groups_from_rows(rows: List[List[str]]) -> Dict[str, List[str]]:
     return groups
 
 
-def _read_xlsx(path: Path) -> List[List[str]]:
+def _read_xlsx(path: Path) -> list[list[str]]:
     """Read an xlsx file and return all rows from the first sheet."""
     try:
         import openpyxl
@@ -85,7 +83,7 @@ def _read_xlsx(path: Path) -> List[List[str]]:
         raise ImportError(
             "openpyxl is required to read .xlsx files. "
             "Install it with: pip install openpyxl"
-        )
+        ) from None
 
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     ws = wb.active
@@ -96,17 +94,17 @@ def _read_xlsx(path: Path) -> List[List[str]]:
     return rows
 
 
-def _read_delimited(path: Path, delimiter: str) -> List[List[str]]:
+def _read_delimited(path: Path, delimiter: str) -> list[list[str]]:
     """Read a CSV or TSV file and return all rows."""
     rows = []
-    with open(path, "r", newline="", encoding="utf-8-sig") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.reader(f, delimiter=delimiter)
         for row in reader:
             rows.append([_sanitize_cell(c) for c in row])
     return rows
 
 
-def parse_groups_file(path: str | Path) -> Dict[str, List[str]]:
+def parse_groups_file(path: str | Path) -> dict[str, list[str]]:
     """Parse a groups file and return a dict of group_name → member_list.
 
     Parameters

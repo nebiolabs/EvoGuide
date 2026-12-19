@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
@@ -8,8 +9,13 @@ const isolation = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
+// One version for the app and the reports it writes (tests/test_version.py
+// checks it against the Python package and the Rust crates).
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+
 export default defineConfig({
   base: "./",
+  define: { __EVOGUIDE_VERSION__: JSON.stringify(version) },
   // Report templates and examples live in the Python package / repo root.
   server: {
     headers: isolation,

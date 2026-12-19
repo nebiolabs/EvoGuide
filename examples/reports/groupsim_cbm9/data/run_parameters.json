@@ -1,0 +1,47 @@
+{
+ "tool": "evoguide-groupsim",
+ "evoguide_version": "0.1.0",
+ "inputs": {
+  "alignment": "cbm9.ali",
+  "groups_file": "cbm9_groups.csv"
+ },
+ "parameters": {
+  "lowercase": "auto",
+  "ref_name": null,
+  "skip_2d": true,
+  "group_gap_cutoff": 0.5,
+  "column_gap_cutoff": 0.3,
+  "cons_win_len": 3,
+  "lamb": 0.7,
+  "no_normalize": false,
+  "ref_positions_only": false,
+  "include_gaps_in_scoring": false,
+  "scoring_method": "mod",
+  "similarity_matrix": "default",
+  "groups": {
+   "Sub1": [
+    "TmCBM9-1 Sub1 CBM9-1 Row 1;",
+    "TnCBM9-1 Sub1 CBM9-1 Row 2;",
+    "TsCBM9-1 Sub1 CBM9-1 Row 3;",
+    "CtCBM9-1 Sub1 CBM9-1 Row 4;",
+    "CspCBM9-1 Sub1 CBM9-1 Row 5;",
+    "BspCBM9-1 Sub1 CBM9-1 Row 6;",
+    "TspCBM9-1 Sub1 CBM9-1 Row 7;",
+    "TtCBM9-1 Sub1 CBM9-1 Row 8;"
+   ],
+   "Sub2": [
+    "ErCBM9-2 Sub2 CBM9-2 Row 9;",
+    "AcCBM9-2 Sub2 CBM9-2 Row 10;",
+    "CfCBM9-2 Sub2 CBM9-2 Row 11;",
+    "TmCBM9-2 Sub2 CBM9-2 Row 12;",
+    "TnCBM9-2 Sub2 CBM9-2 Row 13;",
+    "TsCBM9-2 Sub2 CBM9-2 Row 14;",
+    "CtCBM9-2 Sub2 CBM9-2 Row 15;",
+    "CspCBM9-2 Sub2 CBM9-2 Row 16;",
+    "BspCBM9-2 Sub2 CBM9-2 Row 17;",
+    "TspCBM9-2 Sub2 CBM9-2 Row 18;",
+    "TtCBM9-2 Sub2 CBM9-2 Row 19;"
+   ]
+  }
+ }
+}

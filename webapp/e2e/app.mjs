@@ -1,7 +1,7 @@
 // End-to-end check of the app in headless Chrome.
 // node e2e/app.mjs [--structure file.pdb|none] [--out dir] [--backend cpu|gpu|auto] [--url http://...] [--chrome path] [--chrome-args "..."]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { unzipSync, strFromU8 } from "fflate";
 import { chromium } from "playwright-core";
@@ -20,6 +20,16 @@ const examplePdb = join(examples, "structures", "1XPB.pdb");
 const structureArg = arg("structure", examplePdb);
 const structure = structureArg === "none" ? null : structureArg;
 const sameAsExample = (bytes, path) => strFromU8(bytes) === readFileSync(join(examples, "reports", path), "utf8");
+// data/run_parameters.json: the CLI example's record, with the options this test
+// sets differently, must equal the app's (same keys, same order, same values).
+const sameRunAsExample = (bytes, path, changes) => {
+  const example = JSON.parse(readFileSync(join(examples, "reports", path), "utf8"));
+  const expected = { ...example, inputs: { ...example.inputs, ...changes.inputs }, parameters: { ...example.parameters, ...changes.parameters } };
+  const actual = JSON.parse(strFromU8(bytes));
+  const same = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!same) console.log("run_parameters.json\n  app:     ", JSON.stringify(actual), "\n  expected:", JSON.stringify(expected));
+  return same;
+};
 mkdirSync(out, { recursive: true });
 
 let server = null;
@@ -53,6 +63,8 @@ try {
 
   // ------------------------------------------------------------- coevolution
   check((await page.isVisible("#tool-coevo")) && !(await page.isVisible("#tool-groupsim")), "tool tabs: Coevolution form shown alone at start");
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  check((await page.textContent("#app-version")) === version, `footer shows EvoGuide ${version}`);
   await page.click("#coevo-demo");
   await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
   console.log("preflight:", (await page.textContent("#coevo-preflight")).trim());
@@ -216,6 +228,15 @@ try {
   for (const [n, data] of Object.entries(files)) if (n.startsWith("data/")) writeFileSync(join(out, `coevo_${n.slice(5)}`), data);
   check(sameAsExample(files["data/alignment_summary.json"], "coevo_1XPB_eff09/data/alignment_summary.json"), "data/alignment_summary.json matches the CLI's byte for byte");
   check(!("data/alignment_original.fasta" in files), "plain FASTA: no data/alignment_original.fasta, like the CLI");
+  check(
+    "data/run_parameters.json" in files &&
+      sameRunAsExample(files["data/run_parameters.json"], "coevo_1XPB_eff09/data/run_parameters.json", {
+        inputs: { structure: structure ? basename(structure) : null },
+        parameters: { generate_pairwise: true, couplings_json: true },
+      }),
+    "data/run_parameters.json records the run like the CLI",
+  );
+  check(strFromU8(files["navigation.html"]).includes("(web app)</span>"), "navigation page names the EvoGuide version");
   if (structure && resolve(structure) === examplePdb)
     check(sameAsExample(files["data/structure_distances.csv"], "coevo_1XPB_eff09/data/structure_distances.csv"), "data/structure_distances.csv matches the CLI's byte for byte");
   const single = strFromU8(files["single_site_dashboard.html"]);
@@ -303,6 +324,14 @@ try {
   console.log("groupsim zip:", Object.keys(files2).sort().join(", "));
   for (const [n, data] of Object.entries(files2)) if (n.startsWith("data/")) writeFileSync(join(out, `groupsim_${n.slice(5)}`), data);
   check("data/alignment_summary.json" in files2 && sameAsExample(files2["data/alignment_summary.json"], "groupsim_cbm9/data/alignment_summary.json"), "GroupSim data/alignment_summary.json matches the CLI's byte for byte");
+  check(
+    "data/run_parameters.json" in files2 &&
+      sameRunAsExample(files2["data/run_parameters.json"], "groupsim_cbm9/data/run_parameters.json", {
+        inputs: { groups_file: null },
+        parameters: { skip_2d: false },
+      }),
+    "GroupSim data/run_parameters.json records the run like the CLI",
+  );
 
   check(errors.length === 0, `no page errors${errors.length ? ":\n  " + errors.slice(0, 10).join("\n  ") : ""}`);
 } finally {

@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Must match the wasm-bindgen CLI pinned in .github/workflows/pages.yml.
+      - dependency-name: wasm-bindgen
+  - package-ecosystem: npm
+    directory: /webapp
+    schedule:
+      interval: monthly
+    groups:
+      web:
+        patterns: ["*"]

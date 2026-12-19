@@ -3,6 +3,7 @@ name = "evoguide-core"
 description = "EvoGuide analysis engine (GREMLIN, GroupSim, pair tables) shared by the browser app"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 
 [dependencies]

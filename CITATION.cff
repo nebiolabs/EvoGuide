@@ -1,0 +1,75 @@
+cff-version: 1.2.0
+message: >-
+  If you use EvoGuide, please cite it as below, together with the methods it
+  implements: GroupSim (Capra and Singh 2008) and GREMLIN (Kamisetty et al.
+  2013; Balakrishnan et al. 2011).
+title: EvoGuide
+type: software
+authors:
+  - given-names: Sean
+    family-names: Johnson
+  - given-names: Alexander
+    family-names: Kohler
+license: GPL-3.0-or-later
+repository-code: https://github.com/nebiolabs/EvoGuide
+keywords:
+  - bioinformatics
+  - coevolution
+  - GREMLIN
+  - GroupSim
+  - multiple sequence alignment
+  - protein
+references:
+  - type: article
+    title: Characterization and prediction of residues determining protein functional specificity
+    authors:
+      - given-names: John A.
+        family-names: Capra
+      - given-names: Mona
+        family-names: Singh
+    journal: Bioinformatics
+    volume: 24
+    issue: 13
+    start: 1473
+    end: 1480
+    year: 2008
+    doi: 10.1093/bioinformatics/btn214
+  - type: article
+    title: >-
+      Assessing the utility of coevolution-based residue-residue contact
+      predictions in a sequence- and structure-rich era
+    authors:
+      - given-names: Hetunandan
+        family-names: Kamisetty
+      - given-names: Sergey
+        family-names: Ovchinnikov
+      - given-names: David
+        family-names: Baker
+    journal: Proceedings of the National Academy of Sciences
+    volume: 110
+    issue: 39
+    start: 15674
+    end: 15679
+    year: 2013
+    doi: 10.1073/pnas.1314045110
+  - type: article
+    title: >-
+      Learning generative models for protein fold families
+    authors:
+      - given-names: Sivaraman
+        family-names: Balakrishnan
+      - given-names: Hetunandan
+        family-names: Kamisetty
+      - given-names: Jaime G.
+        family-names: Carbonell
+      - given-names: Su-In
+        family-names: Lee
+      - given-names: Christopher James
+        family-names: Langmead
+    journal: "Proteins: Structure, Function, and Bioinformatics"
+    volume: 79
+    issue: 4
+    start: 1061
+    end: 1078
+    year: 2011
+    doi: 10.1002/prot.22934

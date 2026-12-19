@@ -213,7 +213,7 @@ fn parse_cif(text: &str) -> Result<Vec<Atom>, Error> {
             }
             let values = &tok[start..i];
             let w = names.len();
-            if values.len() % w != 0 {
+            if !values.len().is_multiple_of(w) {
                 return Err(Error::Input(
                     "malformed _atom_site loop in mmCIF file".into(),
                 ));
@@ -336,7 +336,7 @@ pub fn parse_structure(
             continue;
         };
         if let Some(ch) = chains {
-            if !ch.iter().any(|c| *c == a.chain) {
+            if !ch.contains(&a.chain) {
                 continue;
             }
         }

@@ -15,8 +15,9 @@ import shutil
 from pathlib import Path
 
 from evoguide.coevo.csv_pair_processor import process_fasta_to_pair_tables
+from evoguide.coevo.distances import parse_pdb_file
+from evoguide.coevo.distances import write_csv as write_distances
 from evoguide.fasta import read_alignment
-from evoguide.coevo.distances import parse_pdb_file, write_csv as write_distances
 from evoguide.groupsim.groupsim_adapter import MSA, score_1d, score_2d
 from evoguide.groupsim.parse_groups_file import parse_groups_file
 
@@ -262,7 +263,9 @@ def alignment_fixtures():
         for line in fh:
             line = line.rstrip()
             if line.startswith(">"):
-                names.append(line[1:].strip()); seqs.append(""); cur = len(seqs) - 1
+                names.append(line[1:].strip())
+                seqs.append("")
+                cur = len(seqs) - 1
             elif line:
                 seqs[cur] += line
     names, seqs = names[:6], [s[:40] for s in seqs[:6]]

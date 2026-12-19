@@ -1,0 +1,26 @@
+{
+ "tool": "evoguide-coevo",
+ "evoguide_version": "0.1.0",
+ "inputs": {
+  "alignment": "1XPB_aln.fasta",
+  "structure": "1XPB.pdb"
+ },
+ "parameters": {
+  "lowercase": "auto",
+  "ref_name": null,
+  "gap_cutoff": 0.5,
+  "eff_cutoff": 0.9,
+  "lam_v": 0.01,
+  "lam_w": 0.01,
+  "opt_iter": 100,
+  "opt_rate": 1.0,
+  "min_sep": 0,
+  "filter_on_ref": true,
+  "generate_pairwise": false,
+  "structure_chain": "A",
+  "structure_min_sep": 0,
+  "couplings": "full",
+  "couplings_topk": 100,
+  "couplings_json": false
+ }
+}

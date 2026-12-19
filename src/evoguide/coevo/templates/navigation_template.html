@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="generator" content="{{GENERATED_BY}}" />
   <title>Coevolution Dashboard</title>
   <style>
     body { margin: 0; font-family: Arial, sans-serif; background-color: #f5f5f5; font-size: 16px; }
@@ -13,11 +14,13 @@
     .tab-content { display: none; }
     .tab-content.active { display: block; }
     iframe { width: 100%; height: calc(100vh - 45px); border: none; background: white; }
+    .generated-by { margin-left: auto; align-self: center; padding: 0 12px; color: #aaa; font-size: 12px; white-space: nowrap; }
   </style>
 </head>
 <body>
   <div class="tab-container">
     {{TAB_BUTTONS}}
+    <span class="generated-by">{{GENERATED_BY}}</span>
   </div>
   {{TAB_CONTENTS}}
   <script>

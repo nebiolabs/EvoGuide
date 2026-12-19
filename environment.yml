@@ -8,14 +8,11 @@ dependencies:
   - numpy<2
   - pandas
   - scipy<1.15
-  - biopython
   - biotite
   - openpyxl
-  - zip
-  - fastapi
-  - uvicorn
-  - pydantic
-  - python-multipart
+  # Development: tests and lint (see CONTRIBUTING.md)
+  - pytest
+  - ruff
   - pip:
       # GREMLIN's TensorFlow pin is available for Linux through this environment.
       - tensorflow-cpu==2.10.0 ; platform_system == "Linux"

@@ -5,7 +5,8 @@ members = ["crates/evoguide-core", "crates/evoguide-wasm"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
 
 [profile.release]
 opt-level = 3

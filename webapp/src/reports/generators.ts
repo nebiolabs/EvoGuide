@@ -18,12 +18,19 @@ import groupsimNavTemplate from "../../../src/evoguide/groupsim/templates/naviga
 import popupTemplate from "../../../src/evoguide/groupsim/templates/pair_matrix_popup.html?raw";
 // d3 restricts deep imports through its package "exports"; import the file directly.
 import d3Source from "../../node_modules/d3-dist/dist/d3.min.js?raw";
+import { GENERATED_BY } from "./provenance";
 
 /** JSON for embedding inside a <script> element. */
 export function scriptJson(value: unknown): string {
   return JSON.stringify(value)
     .replace(/</g, "\\u003c")
     .replace(/[\u2028\u2029]/g, (c) => (c === "\u2028" ? "\\u2028" : "\\u2029"));
+}
+
+/** Text for an HTML element or attribute (Python's html.escape). */
+function escapeHtml(text: string): string {
+  const map: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
+  return text.replace(/[&<>"']/g, (c) => map[c]);
 }
 
 function injectBeforeClosingScript(html: string, injection: string): string {
@@ -447,7 +454,10 @@ export function coevoNavigation(pages: Partial<Record<"covariance" | "network" |
   const contents = tabs
     .map(([, src], i) => `<div id="tab${i}" class="tab-content${i === 0 ? " active" : ""}" data-src="${src}"><iframe${i === 0 ? ` src="${src}"` : ""}></iframe></div>`)
     .join("");
-  return coevoNavTemplate.replace("{{TAB_BUTTONS}}", () => buttons).replace("{{TAB_CONTENTS}}", () => contents);
+  return coevoNavTemplate
+    .replace("{{TAB_BUTTONS}}", () => buttons)
+    .replace("{{TAB_CONTENTS}}", () => contents)
+    .replaceAll("{{GENERATED_BY}}", () => escapeHtml(GENERATED_BY));
 }
 
 /** GroupSim navigation shell: labels from keys ("1d_analysis" -> "1D Analysis"). */
@@ -457,7 +467,10 @@ export function groupsimNavigation(pages: [string, string][]): string {
   const contents = pages
     .map(([, f], i) => `<div id="tab${i}" class="tab-content${i === 0 ? " active" : ""}" data-src="${f}"><iframe${i === 0 ? ` src="${f}"` : ""}></iframe></div>`)
     .join("");
-  return groupsimNavTemplate.replace("{TAB_BUTTONS}", () => buttons).replace("{TAB_CONTENTS}", () => contents);
+  return groupsimNavTemplate
+    .replace("{TAB_BUTTONS}", () => buttons)
+    .replace("{TAB_CONTENTS}", () => contents)
+    .replaceAll("{GENERATED_BY}", () => escapeHtml(GENERATED_BY));
 }
 
 /**

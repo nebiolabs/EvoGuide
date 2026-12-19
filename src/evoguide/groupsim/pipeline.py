@@ -15,18 +15,18 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
 
-from .._cli import HelpFormatter
+from .._cli import HelpFormatter, add_version_argument, run_cli
+from .._provenance import config_options, file_name, generator, write_run_parameters
 from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
 from . import defaults
 from .groupsim_adapter import MSA, score_1d, score_2d
-from .parse_groups_file import parse_groups_file
 from .html_generators import (
     generate_groupsim_1d_dashboard,
     generate_groupsim_2d_dashboard,
-    generate_navigation
+    generate_navigation,
 )
+from .parse_groups_file import parse_groups_file
 
 
 @dataclass
@@ -45,18 +45,20 @@ class AnalysisConfig:
 
 class GroupSimPipeline:
     """Pipeline for running GroupSim analysis with direct group inputs"""
-    
+
     def __init__(
         self,
         fasta_file: Path,
         groups: dict,  # {group_name: [sequence_list]}
         output_dir: Path,
         config: AnalysisConfig,
-        ref_seq: Optional[str] = None,
+        ref_seq: str | None = None,
         skip_2d: bool = False,
         lowercase: str = "auto",
+        groups_file: Path | None = None,
     ):
         self.fasta_file = fasta_file
+        self.groups_file = groups_file  # recorded in data/run_parameters.json
         self.lowercase = lowercase
         self.msa = None
         self.groups = groups
@@ -64,22 +66,22 @@ class GroupSimPipeline:
         self.config = config
         self.ref_seq = ref_seq
         self.skip_2d = skip_2d
-        
+
         self.data_dir = output_dir / "data"
         self.pages = {}
-        
+
     def validate_inputs(self) -> None:
         """Validate that input files exist"""
         if not self.fasta_file.exists():
             raise FileNotFoundError(f"FASTA file not found: {self.fasta_file}")
-        
+
         if len(self.groups) < 2:
             raise ValueError("At least 2 groups are required")
-        
+
         for group_name, sequences in self.groups.items():
             if not sequences:
                 raise ValueError(f"Group '{group_name}' sequence list is empty")
-    
+
     def setup_output_directory(self) -> None:
         """Create the output directory and write the processed alignment.
 
@@ -101,8 +103,33 @@ class GroupSimPipeline:
         (self.data_dir / "alignment_summary.json").write_text(
             json.dumps(report.to_dict(), indent=1), encoding="utf-8"
         )
+        write_run_parameters(
+            self.data_dir,
+            "evoguide-groupsim",
+            inputs={"alignment": file_name(self.fasta_file), "groups_file": file_name(self.groups_file)},
+            parameters=self.run_parameters(),
+        )
         self.msa = MSA(parsed.sequences, parsed.headers)
-    
+
+    def run_parameters(self) -> dict:
+        """The options of this run, keyed as in a --config file (which it is valid as)."""
+        c = self.config
+        return {
+            "lowercase": self.lowercase,
+            "ref_name": self.ref_seq,
+            "skip_2d": self.skip_2d,
+            "group_gap_cutoff": c.group_gap_cutoff,
+            "column_gap_cutoff": c.column_gap_cutoff,
+            "cons_win_len": c.cons_win_len,
+            "lamb": c.lamb,
+            "no_normalize": not c.normalize_scores,
+            "ref_positions_only": c.ref_positions_only,
+            "include_gaps_in_scoring": c.include_gaps_in_scoring,
+            "scoring_method": c.scoring_method,
+            "similarity_matrix": c.similarity_matrix,
+            "groups": {name: list(members) for name, members in self.groups.items()},
+        }
+
     def run_1d_analysis(self) -> tuple:
         """Run 1D single-position GroupSim analysis"""
 
@@ -122,10 +149,10 @@ class GroupSimPipeline:
             ref_seq_name=self.ref_seq,
             ref_positions_only=self.config.ref_positions_only,
         )
-        
+
 
         return results_df, group_names
-    
+
     def run_2d_analysis(self, valid_positions=None):
         """Run 2D position-pair GroupSim analysis
         
@@ -135,7 +162,7 @@ class GroupSimPipeline:
             List of 1-indexed MSA positions that passed 1D filtering.
             If provided, only pairs from these positions will be tested.
         """
-        
+
         msa = self.msa
 
         results_df = score_2d(
@@ -150,28 +177,28 @@ class GroupSimPipeline:
             ref_positions_only=self.config.ref_positions_only,
             valid_positions=valid_positions,
         )
-        
+
         return results_df
-    
-    def generate_1d_dashboard(self, results_df, group_names: List[str]) -> None:
+
+    def generate_1d_dashboard(self, results_df, group_names: list[str]) -> None:
         """Generate 1D analysis dashboard"""
         # Prepare CSV data with rounded numeric values
         df_to_save = results_df.copy()
-        
+
         # Reorder columns to put rank, jsd, score in logical order
         desired_order = ['rank', 'msa_index', 'ref_index', 'jsd', 'score']
         other_cols = [c for c in df_to_save.columns if c not in desired_order]
         final_order = [c for c in desired_order if c in df_to_save.columns] + other_cols
         df_to_save = df_to_save[final_order]
-        
+
         for col in df_to_save.columns:
             if df_to_save[col].dtype in ['float64', 'float32']:
                 df_to_save[col] = df_to_save[col].round(4)
-        
+
         # Save CSV
         csv_path = self.data_dir / "groupsim_1d_scores.csv"
         df_to_save.to_csv(csv_path, index=False)
-        
+
         # Generate dashboard
         dashboard_path = self.output_dir / "groupsim_1d_dashboard.html"
         generate_groupsim_1d_dashboard(
@@ -179,9 +206,9 @@ class GroupSimPipeline:
             group_names=group_names,
             output_path=dashboard_path
         )
-        
+
         self.pages["1d_analysis"] = dashboard_path.name
-    
+
     def generate_2d_dashboard(self, results_df) -> None:
         """Generate 2D analysis dashboard
         
@@ -192,28 +219,28 @@ class GroupSimPipeline:
             score, and {group}_counts columns).
         """
         df_to_save = results_df.copy()
-        
+
         # Round numeric columns
         for col in df_to_save.columns:
             if df_to_save[col].dtype in ['float64', 'float32']:
                 df_to_save[col] = df_to_save[col].round(4)
-        
+
         # Filter out _counts columns for the downloadable CSV
         cols_to_save = [col for col in df_to_save.columns if not col.endswith('_counts')]
         df_csv = df_to_save[cols_to_save]
-        
+
         # Save CSV without _counts columns (for download)
         csv_path = self.data_dir / "groupsim_2d_scores.csv"
         df_csv.to_csv(csv_path, index=False)
-        
+
         # Save a separate CSV with _counts columns (for dashboard visualization)
         csv_with_counts_path = self.data_dir / "groupsim_2d_scores_with_counts.csv"
         df_to_save.to_csv(csv_with_counts_path, index=False)
-        
+
         # Read FASTA content
         fasta_path = self.data_dir / "alignment.fasta"
         fasta_content = fasta_path.read_text(encoding="utf-8")
-        
+
         # Generate dashboard using the CSV with counts
         dashboard_path = self.output_dir / "groupsim_2d_dashboard.html"
         generate_groupsim_2d_dashboard(
@@ -221,34 +248,34 @@ class GroupSimPipeline:
             fasta_content=fasta_content,
             output_path=dashboard_path
         )
-        
+
         self.pages["2d_analysis"] = dashboard_path.name
-    
+
     def generate_navigation_page(self) -> None:
         """Generate navigation page linking all dashboards"""
         nav_path = self.output_dir / "navigation.html"
-        generate_navigation(nav_path, self.pages)
-        
-    
+        generate_navigation(nav_path, self.pages, generated_by=generator())
+
+
     def run(self) -> None:
         """Execute the full pipeline"""
         self.validate_inputs()
         self.setup_output_directory()
-        
+
         # Run 1D analysis
         results_1d, group_names = self.run_1d_analysis()
         self.generate_1d_dashboard(results_1d, group_names)
-        
+
         # Run 2D analysis if not skipped
         if not self.skip_2d:
             results_2d = self.run_2d_analysis()
             self.generate_2d_dashboard(results_2d)
-        
+
         # Generate navigation
         self.generate_navigation_page()
 
 
-def parse_sequence_list(seq_string: str) -> List[str]:
+def parse_sequence_list(seq_string: str) -> list[str]:
     """Parse comma or newline-separated sequence list"""
     # Handle both comma and newline separators
     sequences = seq_string.replace('\n', ',').replace('\r', ',')
@@ -258,7 +285,7 @@ def parse_sequence_list(seq_string: str) -> List[str]:
 _GROUP_FLAG = re.compile(r"--group(\d+)-(name|sequences)(?:=(.*))?", re.DOTALL)
 
 
-def extract_group_args(argv: List[str]):
+def extract_group_args(argv: list[str]):
     """Take the ``--groupN-name NAME`` / ``--groupN-sequences LIST`` pairs out of ``argv``.
 
     Returns ``(rest, groups, problems)``: ``rest`` is ``argv`` without them, for
@@ -266,9 +293,9 @@ def extract_group_args(argv: List[str]):
     ignored; ``groups`` maps group name to members, in order of N; ``problems``
     lists what was wrong with the group flags (empty when they are fine).
     """
-    rest: List[str] = []
+    rest: list[str] = []
     found: dict = {}  # N -> {"name": str, "sequences": str}
-    problems: List[str] = []
+    problems: list[str] = []
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -323,7 +350,8 @@ groups:
                        keys are the option names with underscores
                        (e.g. "cons_win_len": 3, "no_normalize": true). With
                        --config, every option except --outdir is read from
-                       the file; command-line values are ignored.
+                       the file; command-line values are ignored. A
+                       data/run_parameters.json from an earlier run works too.
   --groupN-name NAME --groupN-sequences "h1,h2,..."
                        one pair per group (N = 1, 2, ...); members separated
                        by commas or newlines
@@ -333,7 +361,7 @@ example:
 """
 
 
-def main():
+def _main():
     parser = argparse.ArgumentParser(
         description="GroupSim analysis: score alignment positions that "
                     "distinguish two or more groups of sequences, and write "
@@ -341,17 +369,18 @@ def main():
         epilog=GROUPS_EPILOG,
         formatter_class=HelpFormatter,
     )
-    
+    add_version_argument(parser)
+
     # Required arguments
     parser.add_argument("fasta", type=Path, help="Input FASTA alignment file")
-    
+
     # Secure config file option (recommended)
     parser.add_argument(
         "--config",
         type=Path,
         help="JSON file with the groups and options (see 'groups' below)"
     )
-    
+
     # Optional arguments (legacy support)
     parser.add_argument(
         "--groups-file",
@@ -378,7 +407,7 @@ def main():
              "relative to the query (A3M/A2M), 'residue' upper-cases them, 'auto' works "
              "it out from the file"
     )
-    
+
     # GroupSim parameters
     gs_group = parser.add_argument_group("GroupSim Parameters")
     gs_group.add_argument(
@@ -451,7 +480,7 @@ def main():
         action="store_true",
         help="Treat gaps as a residue type when scoring 1D columns"
     )
-    
+
     # Output
     parser.add_argument(
         "--outdir",
@@ -459,7 +488,7 @@ def main():
         default=Path("groupsim_output"),
         help="Output directory for results"
     )
-    
+
     # The --groupN-* flags have numbered names argparse cannot declare: take
     # them out first, then parse the rest strictly so typos are reported.
     rest, flag_groups, problems = extract_group_args(sys.argv[1:])
@@ -475,13 +504,14 @@ def main():
                      "put \"groups_file\" in the config file instead")
 
     if args.config:
-        
-        with open(args.config, 'r') as f:
-            config_data = json.load(f)
-        
+
+        with open(args.config) as f:
+            config_data = config_options(json.load(f))
+
         # Extract all parameters from JSON
         groups_file = config_data.get('groups_file')
         if groups_file:
+            groups_file = Path(groups_file)
             groups = parse_groups_file(groups_file)
         else:
             groups = config_data.get('groups', {})
@@ -498,10 +528,11 @@ def main():
         lowercase = config_data.get('lowercase', 'auto')
         scoring_method = config_data.get('scoring_method', defaults.SCORING_METHOD)
         similarity_matrix = config_data.get('similarity_matrix', defaults.SIMILARITY_MATRIX)
-        
+
     else:
         # Groups from --groups-file, or from --groupN-name/--groupN-sequences
         groups = flag_groups
+        groups_file = args.groups_file
         if args.groups_file:
             if groups:
                 parser.error("--groups-file cannot be combined with --groupN-name/--groupN-sequences")
@@ -521,7 +552,7 @@ def main():
         ref_positions_only = args.ref_positions_only
         scoring_method = args.scoring_method
         similarity_matrix = args.similarity_matrix
-    
+
     if len(groups) < 2:
         parser.error("At least two groups are required")
 
@@ -533,7 +564,7 @@ def main():
         parser.error(f"similarity_matrix must be 'default' or 'blosum62', not {similarity_matrix!r}")
     if lowercase not in LOWERCASE_POLICIES:
         parser.error(f"lowercase must be one of {', '.join(LOWERCASE_POLICIES)}, not {lowercase!r}")
-    
+
     # Create configuration
     config = AnalysisConfig(
         group_gap_cutoff=group_gap_cutoff,
@@ -546,7 +577,7 @@ def main():
         scoring_method=scoring_method,
         similarity_matrix=similarity_matrix,
     )
-    
+
     # Create and run pipeline
     pipeline = GroupSimPipeline(
         fasta_file=args.fasta,
@@ -556,14 +587,16 @@ def main():
         ref_seq=ref_name,
         skip_2d=skip_2d,
         lowercase=lowercase,
+        groups_file=groups_file,
     )
-    
+
+    print(generator())
     pipeline.run()
 
 
+def main():
+    run_cli(_main)
+
+
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    main()
