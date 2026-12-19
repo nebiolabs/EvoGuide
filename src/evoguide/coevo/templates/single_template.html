@@ -493,6 +493,19 @@ input[type="file"] {
       font-size: 13px;
     }
 
+    .wt-tag {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: #e2e6ea;
+      color: #5a6268;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      vertical-align: middle;
+    }
+
     /*   Pairwise Matrix Panel   */
     #pairwiseMatrixContainer {
       background-color: white;
@@ -752,7 +765,8 @@ input[type="file"] {
               • <strong>Coupled AA:</strong> The specific amino acid at the partner position<br>
               • <strong>Positive (green):</strong> Pair co-occurs more than expected<br>
               • <strong>Negative (red):</strong> Pair co-occurs less than expected<br>
-              • <strong>Top N:</strong> Limit results to the N strongest couplings<br><br>
+              • <strong>Top N:</strong> Limit results to the N strongest couplings<br>
+              • <strong>Mutations only:</strong> Hide partners marked <strong>WT</strong>, i.e. the reference residue at their own position, leaving only substitutions<br><br>
               Click any amino acid bar to see which AA pairs it co-evolves with most strongly.
             </div>
           </span>
@@ -773,6 +787,10 @@ input[type="file"] {
             <label>
               <input type="checkbox" id="covarianceNonGapOnly" checked />
               Hide ref gaps
+            </label>
+            <label>
+              <input type="checkbox" id="covarianceMutationsOnly" />
+              Mutations only
             </label>
           </div>
         </div>
@@ -1288,16 +1306,31 @@ input[type="file"] {
       setupCovarianceControls(position, selectedAA, posIdx, aaIdx);
     }
 
+    // True when a coupling partner's amino acid is the reference residue at
+    // that partner's own position, i.e. the row describes wild type rather
+    // than a substitution.
+    function isWildTypePartner(result) {
+      const partnerRefAA = positionData[result.position - 1]?.refAA;
+      return partnerRefAA !== undefined && result.partnerAA === partnerRefAA;
+    }
+
     function filterAndSortGremlin(results) {
       const threshold = parseFloat(document.getElementById('covarianceThreshold').value);
       const topN = parseInt(document.getElementById('covarianceTopN').value) || 50;
       const sortBy = document.getElementById('covarianceSort').value;
       const nonGapOnly = document.getElementById('covarianceNonGapOnly')?.checked || false;
+      const mutationsOnly = document.getElementById('covarianceMutationsOnly')?.checked || false;
 
       let filtered = results.filter(r => r.absScore >= threshold);
 
       if (nonGapOnly) {
         filtered = filtered.filter(r => r.refPos !== null && r.refPos !== '-');
+      }
+
+      // "Mutations only": drop partners that are the reference (wild-type)
+      // residue at their own position, since those are not substitutions.
+      if (mutationsOnly) {
+        filtered = filtered.filter(r => !isWildTypePartner(r));
       }
 
       if (sortBy === 'zscore') {
@@ -1339,10 +1372,11 @@ input[type="file"] {
         results.forEach(r => {
           const rowClass = r.score > 0 ? 'covariance-positive' : (r.score < 0 ? 'covariance-negative' : '');
           const refPosDisplay = r.refPos !== null ? r.refPos : '-';
+          const wtTag = isWildTypePartner(r) ? ' <span class="wt-tag" title="Reference (wild-type) residue at this position">WT</span>' : '';
           html += `
             <tr class="${rowClass}" onclick="selectCovarianceRow(this, ${position}, '${selectedAA}', ${r.position}, '${r.partnerAA}')">
               <td>${r.position}</td><td>${refPosDisplay}</td>
-              <td style="font-weight:600;">${r.partnerAA}</td><td>${r.score.toFixed(3)}</td>
+              <td style="font-weight:600;">${r.partnerAA}${wtTag}</td><td>${r.score.toFixed(3)}</td>
             </tr>`;
         });
       }
@@ -1385,7 +1419,7 @@ input[type="file"] {
     }
 
     function setupCovarianceControls(position, selectedAA, posIdx, aaIdx) {
-      ['covarianceThreshold', 'covarianceTopN', 'covarianceSort', 'covarianceNonGapOnly'].forEach(id => {
+      ['covarianceThreshold', 'covarianceTopN', 'covarianceSort', 'covarianceNonGapOnly', 'covarianceMutationsOnly'].forEach(id => {
         const element = document.getElementById(id);
         // Preserve current value before cloning
         const currentValue = element.type === 'checkbox' ? element.checked : element.value;
