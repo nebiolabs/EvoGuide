@@ -1,0 +1,9 @@
+# Pinned so a new stable release can't break CI with new clippy lints.
+# To raise it: change the channel, run `cargo clippy --workspace --all-targets
+# -- -D warnings` and `cargo test --release -p evoguide-core`, and fix any new
+# warnings. The threaded web build uses its own nightly (EVOGUIDE_NIGHTLY).
+[toolchain]
+channel = "1.100"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

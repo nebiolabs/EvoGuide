@@ -43,9 +43,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust (stable + pinned nightly)
+      - name: Install Rust (rust-toolchain.toml + pinned nightly)
         run: |
-          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain install
           rustup toolchain install "$EVOGUIDE_NIGHTLY" --profile minimal --component rust-src --target wasm32-unknown-unknown
 
       - name: Cache Rust build

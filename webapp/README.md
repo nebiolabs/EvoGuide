@@ -92,7 +92,8 @@ How GREMLIN fits in a browser (the maths is identical to the CLI):
 
 Requirements:
 
-- **Rust:** stable with the `wasm32-unknown-unknown` target.
+- **Rust:** the version pinned in `rust-toolchain.toml` at the repository root.
+  rustup installs it, with the `wasm32-unknown-unknown` target, on first use.
 - **Threaded build:** the pinned `nightly-2026-11-01` toolchain with `rust-src`.
   Override the toolchain with `EVOGUIDE_NIGHTLY`, or skip the threaded build
   with `EVOGUIDE_SKIP_MT=1`.

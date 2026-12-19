@@ -406,12 +406,14 @@ pub fn parse_groups(text: &str, delimiter: char) -> Result<String, JsError> {
 }
 
 /// GroupSim options; the constructor gives the CLI defaults.
-#[wasm_bindgen(getter_with_clone)]
+#[wasm_bindgen]
 #[derive(Clone)]
 pub struct GroupSimConfig {
     /// `"mod"` (default) or `"original"`.
+    #[wasm_bindgen(getter_with_clone)]
     pub method: String,
     /// `"default"` (identity) or `"blosum62"`.
+    #[wasm_bindgen(getter_with_clone)]
     pub matrix: String,
     #[wasm_bindgen(js_name = groupGapCutoff)]
     pub group_gap_cutoff: f64,
@@ -423,6 +425,7 @@ pub struct GroupSimConfig {
     pub cons_win_len: usize,
     pub lamb: f64,
     pub normalize: bool,
+    #[wasm_bindgen(getter_with_clone)]
     pub reference: Option<String>,
     #[wasm_bindgen(js_name = refPositionsOnly)]
     pub ref_positions_only: bool,
