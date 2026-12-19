@@ -3,6 +3,7 @@
 
 # Python
 __pycache__/
+*.egg-info/
 
 .venv/
 # Rust / web build output
@@ -11,3 +12,7 @@ webapp/node_modules/
 webapp/dist/
 webapp/src/engine/pkg/
 webapp/e2e-out/
+
+# Default CLI output folders from runs in the repo root
+/groupsim_output/
+/report/
