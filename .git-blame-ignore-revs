@@ -1,0 +1,6 @@
+# Formatting-only commits, skipped by "git blame" when configured with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub's blame view reads this file automatically.)
+
+# Format the codebase with ruff format and cargo fmt
+d07a4c58f108eeb30cc12dd08aa6adb5ce254ecf
