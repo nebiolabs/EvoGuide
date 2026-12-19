@@ -54,7 +54,9 @@ and a `data/` subdirectory with analysis tables.
 
 - `src/evoguide/`: installable EvoGuide Python package.
 - `examples/alignments/`: sample multiple-sequence alignments.
-- `examples/reports/`: pre-generated example dashboards and result files.
+- `examples/structures/`: the 1XPB structure used by the coevolution example.
+- `examples/reports/`: pre-generated example dashboards and result files, built
+  by `examples/rebuild_examples.sh`.
 - `data/groupsim/`: GroupSim research datasets.
 - `notebooks/`: research and results-reproduction notebooks.
 - `webapp/`: static GitHub Pages app running both tools in the browser.
@@ -105,14 +107,16 @@ The repository includes example alignments under
 along with pre-generated HTML reports and result tables:
 
 - **Coevolution (1XPB beta-lactamase):**
-  [Alignment](examples/alignments/coevo/1XPB_aln.fasta) and
+  [Alignment](examples/alignments/coevo/1XPB_aln.fasta),
+  [structure](examples/structures/1XPB.pdb) and
   [pre-generated report](examples/reports/coevo_1XPB_eff09/navigation.html). The report
-  links to the coevolution dashboard, network view, single-site dashboard, and
-  GroupSim builder. Its
+  links to the coevolution dashboard, network view (with structure distances),
+  single-site dashboard, and GroupSim builder. Its
   [result data](examples/reports/coevo_1XPB_eff09/data/) includes
-  coevolution contacts and GREMLIN couplings.
+  coevolution contacts, GREMLIN couplings and structure distances.
 - **GroupSim (CBM9):**
-  [Alignment](examples/alignments/groupsim/cbm9.ali) and
+  [Alignment](examples/alignments/groupsim/cbm9.ali),
+  [groups](examples/alignments/groupsim/cbm9_groups.csv) and
   [site definitions](examples/alignments/groupsim/cbm9.sites), with a
   pre-generated
   [1D dashboard](examples/reports/groupsim_cbm9/navigation.html) and
@@ -123,6 +127,11 @@ along with pre-generated HTML reports and result tables:
 
 Open the linked `navigation.html` files in a browser to explore the generated
 reports.
+
+`examples/rebuild_examples.sh` rebuilds these reports with every option spelled
+out; run it in the `evoguide` environment. `examples/rebuild_examples.sh --check`
+rebuilds them into a temporary folder and reports any file that differs from the
+committed ones, without changing anything.
 
 ## In the browser
 

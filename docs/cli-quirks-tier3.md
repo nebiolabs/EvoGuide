@@ -55,7 +55,7 @@ T3/T4) so the two effects can be separated.
 ### Things that will mislead you
 
 - **`examples/reports/` was regenerated on 2026-12-19** with the current CLI
-  (commands in cli-quirks.md). Before then it was stale; the new 1XPB contacts kept
+  by `examples/rebuild_examples.sh`. Before then it was stale; the new 1XPB contacts kept
   the same top-L pairs. `crates/evoguide-core/tests/parity_1xpb.rs` compares the
   Rust engine to its `coevolution_contacts.csv` by rank correlation, so it shows
   close agreement with the Python CLI, not byte equality.

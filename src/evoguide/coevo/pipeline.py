@@ -398,7 +398,7 @@ def build_parser():
     )
 
     parser.add_argument("fasta", help="Input FASTA alignment file")
-    parser.add_argument("--outdir", help="Output directory (default: ../outdir relative to input FASTA)")
+    parser.add_argument("--outdir", help="Output directory (default: report, in the current directory)")
     parser.add_argument("--structure",
                         help="Optional structure file for distance calculations (.pdb, .ent, .cif or .mmcif)")
     parser.add_argument("--structure-chain", default="A",

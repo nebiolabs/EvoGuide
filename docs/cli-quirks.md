@@ -17,15 +17,9 @@ pointers and an approach, in
 [cli-quirks-tier3.md](cli-quirks-tier3.md).
 
 Note: `examples/reports/` was regenerated with the current CLI on 2026-12-19, and
-`tests/parity_1xpb.rs` uses its `coevolution_contacts.csv` as its golden set. To
-rebuild the examples (from the repository root, in the `evoguide` environment):
-
-```bash
-evoguide-coevo examples/alignments/coevo/1XPB_aln.fasta --outdir examples/reports/coevo_1XPB_eff09
-evoguide-groupsim examples/alignments/groupsim/cbm9.ali --skip-2d \
-    --groups-file crates/evoguide-core/tests/fixtures/groupsim/groups2.csv \
-    --outdir examples/reports/groupsim_cbm9
-```
+`tests/parity_1xpb.rs` uses its `coevolution_contacts.csv` as its golden set.
+Rebuild them with `examples/rebuild_examples.sh` (add `--check` to compare without
+changing anything), in the `evoguide` environment.
 
 ## Input parsing
 
