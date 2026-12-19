@@ -1,0 +1,18 @@
+{
+ "n_sequences": 498,
+ "n_columns": 620,
+ "policy": "residue",
+ "requested": "auto",
+ "format": "plain",
+ "reason": "no lower-case letters",
+ "guessed": false,
+ "lowercase_chars": 0,
+ "dot_chars": 0,
+ "removed_columns": 0,
+ "removed_chars": 0,
+ "nonstandard": {
+  "X": 42
+ },
+ "warnings": [],
+ "summary": "Alignment: 498 sequences x 620 columns.\n42 non-standard character(s) will be treated as gaps (X: 42)."
+}

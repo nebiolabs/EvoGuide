@@ -1,0 +1,14 @@
+{
+ "neff": 1.1,
+ "reference_length": 263,
+ "neff_per_l": 0.004185,
+ "level": "low",
+ "usable_min": 1.0,
+ "reliable_min": 5.0,
+ "reference": "1XPB_1|Chain A|BETA-LACTAMASE|Escherichia coli (562)",
+ "n_sequences": 498,
+ "modeled_columns": 263,
+ "eff_cutoff": 0.9,
+ "gap_cutoff": 0.5,
+ "filter_on_ref": true
+}

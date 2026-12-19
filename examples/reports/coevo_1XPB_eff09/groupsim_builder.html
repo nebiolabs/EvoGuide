@@ -353,7 +353,10 @@
       <code>A119 &amp; C118</code> (both must match) &nbsp;|&nbsp;
       <code>Y41 | F41</code> (either matches) &nbsp;|&nbsp;
       <code>!G50 &amp; K52</code> (NOT Gly-50 AND Lys-52) &nbsp;|&nbsp;
-      <code>A1 &amp; (C2 | D3)</code> (grouped expression)<br/>
+      <code>A1 &amp; (C2 | D3)</code> (grouped expression) &nbsp;|&nbsp;
+      <code>!(Y41 | F41)</code> (neither)<br/>
+      <code>!</code> binds tightest, then <code>&amp;</code>, then <code>|</code>: <code>A1 | C2 &amp; D3</code> means <code>A1 | (C2 &amp; D3)</code>.
+      <code>AND</code>, <code>OR</code> and <code>NOT</code> also work.<br/>
       Positions use reference sequence numbering (1-based). Gaps in the reference are skipped.
     </p>
 
@@ -377,7 +380,10 @@
     <p class="filter-help" style="margin-top: 15px;">
       To keep the standalone browser version running smoothly, certain parameters are fixed.
       This is due to performance limits of running everything directly in HTML/JavaScript rather than in a compiled environment.<br/>
-      The scoring matrix is fixed to the identity matrix and only reference positions are scored.
+      The scoring matrix is fixed to the identity matrix, gaps are not scored as residues, and only
+      positions present in the reference are listed. With the same settings this gives the same scores as
+      <code>evoguide-groupsim --ref-positions-only --ref-name &lt;reference&gt;</code>
+      (add <code>--scoring-method original</code> or <code>--no-normalize</code> to match those choices below).
       For full parameter control, use the standalone <strong>GroupSim</strong> application.
     </p>
 
@@ -385,6 +391,17 @@
     <details style="margin-top: 15px;">
       <summary style="cursor: pointer; font-weight: bold; font-size: 15px;">Adjustable Settings</summary>
       <div class="settings-row" style="margin-top: 8px;">
+        <div>
+          <label for="settingMethod">Scoring Method</label>
+          <select id="settingMethod">
+            <option value="mod" selected>mod (default)</option>
+            <option value="original">original</option>
+          </select>
+        </div>
+        <div>
+          <label for="settingNormalize">Rescale to 0&ndash;1</label>
+          <input type="checkbox" id="settingNormalize" checked style="width: auto;" />
+        </div>
         <div>
           <label for="settingGapCutoff">Column Gap Cutoff</label>
           <input type="number" id="settingGapCutoff" value="0.3" step="0.05" min="0" max="1" />
@@ -478,9 +495,6 @@
     const ALL_AMINO_ACIDS_DISPLAY = [...AMINO_ACIDS, '-']; // for AA chart
     const COLOR_PALETTE = ['#4CAF50','#2196F3','#FF9800','#9C27B0','#F44336','#00BCD4','#8BC34A','#FFC107','#E91E63','#3F51B5'];
     const TOOLTIP_OFFSET = 6;
-
-    const BG_FREQS = [0.074,0.052,0.045,0.054,0.025,0.034,0.054,0.074,0.026,0.068,
-                      0.099,0.058,0.025,0.047,0.039,0.057,0.051,0.013,0.032,0.073];
 
     // =========================================================================
     // MSA Data (injected by pipeline)
@@ -587,32 +601,98 @@
     // =========================================================================
     // Group Management
     // =========================================================================
+    // <group-filter>
+    /**
+     * Parse a group filter such as "A119 & (C118 | !D120)".
+     *
+     *   Y41          residue Y at reference position 41
+     *   !  NOT       negation (binds tightest)
+     *   &  &&  AND   both
+     *   |  ||  OR    either (binds loosest)
+     *   ( )          grouping, nested to any depth
+     *
+     * Returns {fn, positions}: fn(match) evaluates the filter for one sequence,
+     * where match(aa, pos) says whether it has residue aa at reference position
+     * pos; positions lists the positions used. On a syntax error returns {error}.
+     * Self-contained so webapp/e2e/engine.test.mjs can test it.
+     */
     function parseFilter(filterStr) {
-      /**
-       * Compile a group-builder filter expression into a callable.
-       * Tokens like A119 / !Y41 are rewritten to _m('A',119) / !_m('Y',41),
-       * then & → && and | → || so the result is valid JS passed to new Function.
-       * Returns {fn, positions} (positions = referenced reference residue
-       * numbers), or null on error.
-       */
-      const trimmed = filterStr.trim();
-      if (!trimmed) return null;
+      const src = filterStr.trim();
+      if (!src) return { error: 'the filter is empty' };
+      const tokenRe = /\s*(?:(&&|&|AND\b)|(\|\||\||OR\b)|(!|NOT\b)|(\()|(\))|([A-Za-z])(\d+)(?!\w)|([^\s&|!()]+))/iy;
+      const tokens = [];
+      tokenRe.lastIndex = 0;
+      while (tokenRe.lastIndex < src.length) {
+        const m = tokenRe.exec(src);
+        if (!m) break;
+        if (m[1]) tokens.push({ type: 'and', text: m[1] });
+        else if (m[2]) tokens.push({ type: 'or', text: m[2] });
+        else if (m[3]) tokens.push({ type: 'not', text: m[3] });
+        else if (m[4]) tokens.push({ type: 'open', text: '(' });
+        else if (m[5]) tokens.push({ type: 'close', text: ')' });
+        else if (m[6]) tokens.push({ type: 'residue', text: m[0].trim(), aa: m[6].toUpperCase(), pos: Number(m[7]) });
+        else return { error: `'${m[8]}' is not a residue and position like Y41` };
+      }
+
+      let i = 0;
+      const fail = (msg) => { throw new SyntaxError(msg); };
+      const describe = (t) => (t ? `'${t.text}'` : 'the end of the filter');
+      function parseOr() {
+        let left = parseAnd();
+        while (tokens[i]?.type === 'or') {
+          i++;
+          const a = left, b = parseAnd();
+          left = (match) => a(match) || b(match);
+        }
+        return left;
+      }
+      function parseAnd() {
+        let left = parseNot();
+        while (tokens[i]?.type === 'and') {
+          i++;
+          const a = left, b = parseNot();
+          left = (match) => a(match) && b(match);
+        }
+        return left;
+      }
+      function parseNot() {
+        if (tokens[i]?.type === 'not') {
+          i++;
+          const inner = parseNot();
+          return (match) => !inner(match);
+        }
+        return parseAtom();
+      }
+      function parseAtom() {
+        const t = tokens[i];
+        if (t?.type === 'residue') {
+          i++;
+          return (match) => match(t.aa, t.pos);
+        }
+        if (t?.type === 'open') {
+          i++;
+          const inner = parseOr();
+          if (tokens[i]?.type !== 'close') fail(`expected ')' but found ${describe(tokens[i])}`);
+          i++;
+          return inner;
+        }
+        return fail(`expected a residue like Y41 but found ${describe(t)}`);
+      }
+
       try {
-        const js = trimmed
-          .replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||')
-          .replace(/!\s*([A-Za-z])(\d+)/g, "!_m('$1',$2)")
-          .replace(/(?<![&|!])\b([A-Za-z])(\d+)\b/g, "_m('$1',$2)")
-          .replace(/(?<![&|])&(?![&])/g, '&&')
-          .replace(/(?<![|])\|(?![|])/g, '||');
-        const fn = new Function('_m', `return !!(${js})`);
-        // validate it compiles (will throw on syntax error)
-        fn(() => false);
-        const positions = [...trimmed.matchAll(/\b[A-Za-z](\d+)\b/g)].map(m => Number(m[1]));
-        return { fn, positions };
+        const fn = parseOr();
+        if (i < tokens.length) {
+          fail(tokens[i].type === 'close' ? "there is a ')' without a matching '('"
+            : `expected &, | or the end of the filter but found ${describe(tokens[i])}`);
+        }
+        const positions = [...new Set(tokens.filter(t => t.type === 'residue').map(t => t.pos))];
+        return { fn: (match) => !!fn(match), positions };
       } catch (e) {
-        return null;
+        if (e instanceof SyntaxError) return { error: e.message };
+        throw e;
       }
     }
+    // </group-filter>
 
     function applyFilter(parsed) {
       /** Return array of sequence indices that match the compiled filter. */
@@ -642,8 +722,8 @@
       }
 
       const filter = parseFilter(filterStr);
-      if (!filter) {
-        showGroupError('Invalid filter. Use format like "A119" or "A119 & C118" or "Y41 | F41". Use ! for NOT.');
+      if (filter.error) {
+        showGroupError(`Invalid filter: ${filter.error}. Use a form like "A119", "A119 & C118", "Y41 | F41" or "A1 & (C2 | !D3)".`);
         return;
       }
 
@@ -688,7 +768,7 @@
     function recomputeGroupCounts() {
       for (const g of groups) {
         const filter = parseFilter(g.filter);
-        if (filter) {
+        if (!filter.error) {
           g.indices = applyFilter(filter);
         }
       }
@@ -760,8 +840,31 @@
     }
 
     // =========================================================================
-    // GroupSim Scoring Engine (port of groupsim_original.py)
+    // GroupSim scoring
+    //
+    // Gives the same 1D scores as
+    //   evoguide-groupsim --scoring-method <mod|original> [--no-normalize]
+    //     --similarity-matrix default --ref-positions-only --ref-name <reference>
+    // with the gap cutoffs, window and lambda set below. webapp/e2e/engine.test.mjs
+    // runs the code between the two markers against fixtures written by the Python
+    // CLI, so keep it self-contained: no page state, no DOM.
     // =========================================================================
+    // <groupsim-scorer>
+    const GS_AMINO_ACIDS = 'ARNDCQEGHILKMFPSTWYV';
+    const GS_VALID = new Set([...GS_AMINO_ACIDS, '-']);
+    const GS_BG_FREQS = [0.074,0.052,0.045,0.054,0.025,0.034,0.054,0.074,0.026,0.068,
+                         0.099,0.058,0.025,0.047,0.039,0.057,0.051,0.013,0.032,0.073];
+
+    // log(x) / log(2), as Python's math.log(x, 2); Math.log2 can differ in the last bit.
+    const gsLog2 = (x) => Math.log(x) / Math.LN2;
+
+    function gsSanitize(seq) {
+      // As the CLI does: upper case, and anything but the 20 amino acids is a gap.
+      let out = '';
+      for (const ch of seq.toUpperCase()) out += GS_VALID.has(ch) ? ch : '-';
+      return out;
+    }
+
     function gapPercentage(col) {
       if (col.length === 0) return 0;
       let gaps = 0;
@@ -782,14 +885,14 @@
     }
 
     function jsDivergence(col) {
-      const fc1 = freqCount(col, AMINO_ACIDS, 0.001);
-      const fc2 = BG_FREQS;
+      const fc1 = freqCount(col, GS_AMINO_ACIDS, 0.001);
+      const fc2 = GS_BG_FREQS;
       const r = fc1.map((a, i) => 0.5 * a + 0.5 * fc2[i]);
       let d = 0;
       for (let i = 0; i < fc1.length; i++) {
         if (r[i] > 0) {
-          if (fc1[i] > 0) d += fc1[i] * Math.log2(fc1[i] / r[i]);
-          if (fc2[i] > 0) d += fc2[i] * Math.log2(fc2[i] / r[i]);
+          if (fc1[i] > 0) d += fc1[i] * gsLog2(fc1[i] / r[i]);
+          if (fc2[i] > 0) d += fc2[i] * gsLog2(fc2[i] / r[i]);
         }
       }
       d /= 2.0;
@@ -797,7 +900,6 @@
     }
 
     function countFreqs(str) {
-      /** Count character frequencies in a string. */
       const freq = {};
       for (let i = 0; i < str.length; i++) {
         const c = str[i];
@@ -838,8 +940,31 @@
       }
       if (numPairs > 0) sumBetween /= numPairs;
 
-      const allResidues = groupCols.join('').split('');
-      return (1.0 - gapPercentage(allResidues)) * (sumWithin - sumBetween);
+      return (1.0 - gapPercentage(groupCols.join(''))) * (sumWithin - sumBetween);
+    }
+
+    function modifiedJsd(groupCols) {
+      /** Jensen-Shannon divergence between each pair of groups' residue
+       *  distributions (gaps ignored). Returns {mean of max(d, 1 - d), max d}. */
+      const dists = groupCols.map(g => freqCount(g, GS_AMINO_ACIDS, 0));
+      const jsds = [];
+      for (let j = 0; j < dists.length; j++) {
+        for (let k = j + 1; k < dists.length; k++) {
+          let div = 0;
+          for (let s = 0; s < GS_AMINO_ACIDS.length; s++) {
+            const a = dists[j][s], b = dists[k][s];
+            const r = 0.5 * (a + b);
+            if (r > 0) {
+              if (a > 0) div += a * gsLog2(a / r);
+              if (b > 0) div += b * gsLog2(b / r);
+            }
+          }
+          jsds.push(div / 2.0);
+        }
+      }
+      let mean = 0;
+      for (const d of jsds) mean += Math.max(d, 1.0 - d);
+      return { mean: mean / jsds.length, max: Math.max(...jsds) };
     }
 
     function norm01(scores) {
@@ -886,6 +1011,96 @@
       return result;
     }
 
+    /**
+     * Score every column, then keep those with a reference residue.
+     *
+     * sequences     aligned sequences (strings of equal length)
+     * groupIndices  one array of sequence indices per group
+     * refMap        {0-based column: 1-based reference residue number}
+     * opts          {method: 'mod' | 'original', normalize, columnGapCutoff,
+     *                groupGapCutoff, consWinLen, lambda}
+     *
+     * Returns rows ranked by score: {rank, msa_index, ref_index, score, counts},
+     * where counts holds one {residue: count} object per group.
+     */
+    function scoreGroupSim(sequences, groupIndices, refMap, opts) {
+      const seqs = sequences.map(gsSanitize);
+      const ncol = seqs[0].length;
+      const nseq = seqs.length;
+      const modified = opts.method === 'mod';
+      const groupColumn = (col) => groupIndices.map(members => {
+        let grpStr = '';
+        for (const si of members) grpStr += seqs[si][col];
+        return grpStr;
+      });
+
+      // Columns that are gaps in the reference still count towards the
+      // conservation window, as in the CLI; they are only left out of the rows.
+      const rawScores = new Array(ncol).fill(null);
+      for (let col = 0; col < ncol; col++) {
+        let colGaps = 0;
+        for (let s = 0; s < nseq; s++) {
+          if (seqs[s][col] === '-') colGaps++;
+        }
+
+        const groupCols = [];
+        let skip = false;
+        for (const members of groupIndices) {
+          let grpStr = '';
+          let gaps = 0;
+          for (const si of members) {
+            const c = seqs[si][col];
+            grpStr += c;
+            if (c === '-') gaps++;
+          }
+          if (gaps / grpStr.length > opts.groupGapCutoff) { skip = true; break; }
+          groupCols.push(grpStr);
+        }
+        if (skip || colGaps / nseq > opts.columnGapCutoff) continue;
+
+        const sp = matrixSumPairs(groupCols);
+        rawScores[col] = modified ? sp * modifiedJsd(groupCols).max : sp;
+      }
+
+      let finalScores = opts.normalize ? norm01(rawScores) : rawScores;
+      if (opts.consWinLen > 0) {
+        const consScoreFn = (i) => {
+          let colStr = '';
+          for (let s = 0; s < nseq; s++) colStr += seqs[s][i];
+          const jsd = jsDivergence(colStr);
+          // With more than two groups, mod scales conservation by group divergence.
+          return modified && groupIndices.length > 2 ? jsd * modifiedJsd(groupColumn(i)).mean : jsd;
+        };
+        finalScores = consWindowScore(finalScores, ncol, consScoreFn, opts.consWinLen, opts.lambda);
+      }
+
+      const rows = [];
+      for (let col = 0; col < ncol; col++) {
+        if (finalScores[col] === null) continue;
+        const refIdx = refMap[col];
+        if (refIdx === undefined) continue;
+        const counts = groupIndices.map(members => {
+          const c = {};
+          for (const aa of GS_AMINO_ACIDS) c[aa] = 0;
+          c['-'] = 0;
+          for (const si of members) c[seqs[si][col]]++;
+          return c;
+        });
+        rows.push({
+          msa_index: col + 1,
+          ref_index: refIdx,
+          score: Number(finalScores[col].toFixed(4)),
+          counts,
+        });
+      }
+
+      // Stable sort: equal scores stay in column order, as in the CLI.
+      rows.sort((a, b) => b.score - a.score);
+      rows.forEach((r, i) => r.rank = i + 1);
+      return rows;
+    }
+    // </groupsim-scorer>
+
     // =========================================================================
     // Run GroupSim
     // =========================================================================
@@ -919,91 +1134,39 @@
       }, 50);
     }
 
+    function readSetting(id, { integer = false } = {}) {
+      // An empty box means the default; 0 is a value like any other.
+      const input = document.getElementById(id);
+      const label = document.querySelector(`label[for="${id}"]`)?.textContent || id;
+      const text = input.value.trim();
+      const value = text === '' ? Number(input.defaultValue) : Number(text);
+      const min = Number(input.min), max = Number(input.max);
+      if (!Number.isFinite(value) || (integer && !Number.isInteger(value))) {
+        throw new Error(`${label} must be ${integer ? 'a whole number' : 'a number'}, not '${text}'.`);
+      }
+      if (value < min || value > max) {
+        throw new Error(`${label} must be between ${min} and ${max}.`);
+      }
+      return value;
+    }
+
     function computeGroupSim() {
-      // Read adjustable parameters from UI
-      const COL_GAP_CUTOFF = parseFloat(document.getElementById('settingGapCutoff').value) || 0.3;
-      const GRP_GAP_CUTOFF = parseFloat(document.getElementById('settingGroupGapCutoff').value) || 0.5;
-      const CONS_WIN = parseInt(document.getElementById('settingConsWin').value);
-      const LAMBDA = parseFloat(document.getElementById('settingLambda').value) || 0.7;
-
-      const ncol = MSA_SEQUENCES[0].length;
-      const nseq = MSA_SEQUENCES.length;
+      const opts = {
+        method: document.getElementById('settingMethod').value,
+        normalize: document.getElementById('settingNormalize').checked,
+        columnGapCutoff: readSetting('settingGapCutoff'),
+        groupGapCutoff: readSetting('settingGroupGapCutoff'),
+        consWinLen: readSetting('settingConsWin', { integer: true }),
+        lambda: readSetting('settingLambda'),
+      };
       const gNames = groups.map(g => g.name);
-      const gIndices = groups.map(g => g.indices);
-
-      // Score only reference-mapped columns (skip inserts early)
-      const rawScores = new Array(ncol).fill(null);
-      for (let col = 0; col < ncol; col++) {
-        if (refMap[col] === undefined) continue;
-
-        // Column gap check (all sequences)
-        let colGaps = 0;
-        for (let s = 0; s < nseq; s++) {
-          if (MSA_SEQUENCES[s][col] === '-') colGaps++;
-        }
-        if (colGaps / nseq > COL_GAP_CUTOFF) continue;
-
-        // Build group columns + group gap check
-        const groupCols = [];
-        let skip = false;
-        for (let gi = 0; gi < gIndices.length; gi++) {
-          let grpStr = '';
-          let gaps = 0;
-          for (const si of gIndices[gi]) {
-            const c = MSA_SEQUENCES[si][col];
-            grpStr += c;
-            if (c === '-') gaps++;
-          }
-          if (gaps / grpStr.length > GRP_GAP_CUTOFF) { skip = true; break; }
-          groupCols.push(grpStr);
-        }
-        if (skip) continue;
-
-        rawScores[col] = matrixSumPairs(groupCols);
-      }
-
-      // Conservation window scoring (skip if window is 0)
-      let finalScores = rawScores;
-      if (CONS_WIN > 0) {
-        const consScoreFn = (i) => {
-          let colStr = '';
-          for (let s = 0; s < nseq; s++) colStr += MSA_SEQUENCES[s][i];
-          return jsDivergence(colStr.split(''));
-        };
-        finalScores = consWindowScore(rawScores, ncol, consScoreFn, CONS_WIN, LAMBDA);
-      }
-
-      // Build results (ref positions only)
-      const rows = [];
-      for (let col = 0; col < ncol; col++) {
-        if (finalScores[col] === null) continue;
-        const refIdx = refMap[col];
-        if (refIdx === undefined) continue;
-
-        const row = {
-          msa_index: col + 1,
-          ref_index: refIdx,
-          score: Math.round(finalScores[col] * 10000) / 10000
-        };
-
-        for (let gi = 0; gi < groups.length; gi++) {
-          const counts = {};
-          AMINO_ACIDS.forEach(aa => counts[aa] = 0);
-          counts['-'] = 0;
-          for (const si of gIndices[gi]) {
-            const res = MSA_SEQUENCES[si][col].toUpperCase();
-            if (counts[res] !== undefined) counts[res]++;
-          }
-          row[gNames[gi] + '_counts'] = JSON.stringify(counts);
-        }
-
-        rows.push(row);
-      }
-
-      rows.sort((a, b) => b.score - a.score);
-      rows.forEach((r, i) => r.rank = i + 1);
-
-      return { data: rows, groupNames: gNames };
+      const rows = scoreGroupSim(MSA_SEQUENCES, groups.map(g => g.indices), refMap, opts);
+      const data = rows.map(r => {
+        const row = { rank: r.rank, msa_index: r.msa_index, ref_index: r.ref_index, score: r.score };
+        r.counts.forEach((c, gi) => { row[gNames[gi] + '_counts'] = JSON.stringify(c); });
+        return row;
+      });
+      return { data, groupNames: gNames };
     }
 
     // =========================================================================
