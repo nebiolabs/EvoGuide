@@ -47,6 +47,15 @@ pub enum Lowercase {
 }
 
 impl Lowercase {
+    /// The setting's name, as `from_name` reads it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Lowercase::Auto => "auto",
+            Lowercase::Insert => "insert",
+            Lowercase::Residue => "residue",
+        }
+    }
+
     /// Parse `"auto"`, `"insert"` or `"residue"`.
     pub fn from_name(name: &str) -> Result<Lowercase, Error> {
         match name.trim().to_ascii_lowercase().as_str() {
@@ -67,6 +76,8 @@ pub struct AlignmentReport {
     pub n_columns: usize,
     /// `"insert"` or `"residue"`.
     pub policy: &'static str,
+    /// The `lowercase` setting asked for: `"auto"`, `"insert"` or `"residue"`.
+    pub requested: &'static str,
     /// `"plain"`, `"a3m"` or `"a2m"`.
     pub format: &'static str,
     /// Why, in a few words.
@@ -144,12 +155,13 @@ impl AlignmentReport {
         };
         let warnings: Vec<String> = self.warnings.iter().map(|w| json_str(w)).collect();
         format!(
-            "{{\"n_sequences\":{},\"n_columns\":{},\"policy\":{},\"format\":{},\"reason\":{},\
+            "{{\"n_sequences\":{},\"n_columns\":{},\"policy\":{},\"requested\":{},\"format\":{},\"reason\":{},\
              \"guessed\":{},\"lowercase_chars\":{},\"dot_chars\":{},\"removed_columns\":{},\
              \"removed_chars\":{},\"nonstandard\":{{{}}},\"warnings\":[{}],\"summary\":{}}}",
             self.n_sequences,
             self.n_columns,
             json_str(self.policy),
+            json_str(self.requested),
             json_str(self.format),
             json_str(self.reason),
             self.guessed,
@@ -235,6 +247,7 @@ pub fn parse_alignment(
     let (headers, mut rows) = parse_records(bytes)?;
     let mut report = AlignmentReport {
         policy: "residue",
+        requested: lowercase.name(),
         format: "plain",
         reason: "",
         ..Default::default()

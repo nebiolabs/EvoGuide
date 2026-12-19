@@ -38,6 +38,7 @@ fn check(file: &str) -> String {
     for (key, got) in [
         ("format", report.format.to_string()),
         ("policy", report.policy.to_string()),
+        ("requested", report.requested.to_string()),
         ("reason", report.reason.to_string()),
         ("guessed", report.guessed.to_string()),
         ("n_columns", report.n_columns.to_string()),

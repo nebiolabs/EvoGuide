@@ -1,6 +1,6 @@
 // Assemble report pages (in-app tabs) and CLI-style output folders (zip).
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from "fflate";
-import type { CoevoResult, GroupSimResult } from "../engine/protocol";
+import type { AlignmentReport, CoevoResult, GroupSimResult } from "../engine/protocol";
 import { CouplingStore, type CouplingEmbed } from "./couplings";
 import {
   coevoNavigation,
@@ -32,6 +32,9 @@ export interface Report {
   /** Build the downloadable folder. */
   zip: (options: ZipOptions, onProgress?: (fraction: number) => void) => Promise<Blob>;
 }
+
+/** `data/alignment_summary.json`: the CLI writes `json.dumps(report, indent=1)`. */
+const alignmentSummary = (report: AlignmentReport) => JSON.stringify(report, null, 1);
 
 /** Coupling choices for a downloaded coevolution report (CLI `--couplings*`). */
 export interface ZipOptions {
@@ -96,6 +99,7 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
   window.__evoguideCouplings = () => couplings.gremlinData();
   const data = new Map<string, string>();
   data.set("alignment.fasta", fastaText);
+  data.set("alignment_summary.json", alignmentSummary(result.alignment));
   data.set("coevolution_contacts.csv", result.contactsCsv);
   data.set("alignment_depth.json", JSON.stringify(result.prepared.depth, null, 1));
   if (result.distances) data.set("structure_distances.csv", result.distances);
@@ -171,6 +175,7 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
 export function groupsimReport(result: GroupSimResult, fastaText: string): Report {
   const data = new Map<string, string>();
   data.set("alignment.fasta", fastaText);
+  data.set("alignment_summary.json", alignmentSummary(result.alignment));
   data.set("groupsim_1d_scores.csv", result.csv1d);
   if (result.csv2d) data.set("groupsim_2d_scores.csv", result.csv2d);
   if (result.csv2dCounts) data.set("groupsim_2d_scores_with_counts.csv", result.csv2dCounts);

@@ -165,8 +165,10 @@ test("lower-case handling matches the CLI", () => {
   for (const [job, file] of [[a3m, "a3m"], [a2m, "a2m"]]) {
     const got = JSON.parse(job.alignmentReport);
     const want = JSON.parse(read(`alignment/expected_inserts_${file}.json`));
-    for (const k of ["format", "policy", "n_columns", "removed_chars", "removed_columns", "guessed"])
+    for (const k of ["format", "policy", "requested", "n_columns", "removed_chars", "removed_columns", "guessed"])
       assert.deepEqual(got[k], want[k], `${file}: ${k}`);
+    // The web app writes this as data/alignment_summary.json; it must be the CLI's file.
+    assert.equal(JSON.stringify(got, null, 1), read(`alignment/expected_inserts_${file}.json`), `${file}: alignment_summary.json`);
   }
   // Ambiguous lower case is kept as residues, and says so.
   const plain = new wasm.CoevoJob(bytes("alignment/lowercase.fasta"), "auto", "lowercase.fasta");

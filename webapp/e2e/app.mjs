@@ -1,7 +1,7 @@
 // End-to-end check of the app in headless Chrome.
-// node e2e/app.mjs [--structure file.pdb] [--out dir] [--backend cpu|gpu|auto] [--url http://...] [--chrome path] [--chrome-args "..."]
+// node e2e/app.mjs [--structure file.pdb|none] [--out dir] [--backend cpu|gpu|auto] [--url http://...] [--chrome path] [--chrome-args "..."]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { unzipSync, strFromU8 } from "fflate";
 import { chromium } from "playwright-core";
@@ -12,6 +12,14 @@ const arg = (name, dflt) => {
 };
 const root = fileURLToPath(new URL("..", import.meta.url));
 const out = arg("out", join(root, "e2e-out"));
+// The bundled examples, built by examples/rebuild_examples.sh from the same inputs
+// as the app's demo buttons: files that do not depend on the GREMLIN backend must
+// match them byte for byte.
+const examples = join(root, "..", "examples");
+const examplePdb = join(examples, "structures", "1XPB.pdb");
+const structureArg = arg("structure", examplePdb);
+const structure = structureArg === "none" ? null : structureArg;
+const sameAsExample = (bytes, path) => strFromU8(bytes) === readFileSync(join(examples, "reports", path), "utf8");
 mkdirSync(out, { recursive: true });
 
 let server = null;
@@ -71,7 +79,6 @@ try {
   await page.click("#coevo-demo");
   await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
   await page.check("#generate-pairwise");
-  const structure = arg("structure");
   if (structure) {
     await page.setInputFiles("#coevo-structure", structure);
     await page.waitForFunction(() => document.getElementById("coevo-structure-name").textContent !== "No structure");
@@ -203,10 +210,13 @@ try {
   const files = await downloadZip("coevo_report.zip");
   const names = Object.keys(files).sort();
   console.log("coevo zip:", names.join(", "));
-  for (const n of ["navigation.html", "coevo_dashboard.html", "network.html", "single_site_dashboard.html", "pairs_dashboard.html", "groupsim_builder.html", "data/alignment.fasta", "data/coevolution_contacts.csv", "data/gremlin_couplings.npz", "data/gremlin_couplings.json", "data/pairs_pairs_all_nonref.csv"]) {
+  for (const n of ["navigation.html", "coevo_dashboard.html", "network.html", "single_site_dashboard.html", "pairs_dashboard.html", "groupsim_builder.html", "data/alignment.fasta", "data/alignment_summary.json", "data/coevolution_contacts.csv", "data/gremlin_couplings.npz", "data/gremlin_couplings.json", "data/pairs_pairs_all_nonref.csv"]) {
     check(n in files, `zip contains ${n}`);
   }
   for (const [n, data] of Object.entries(files)) if (n.startsWith("data/")) writeFileSync(join(out, `coevo_${n.slice(5)}`), data);
+  check(sameAsExample(files["data/alignment_summary.json"], "coevo_1XPB_eff09/data/alignment_summary.json"), "data/alignment_summary.json matches the CLI's byte for byte");
+  if (structure && resolve(structure) === examplePdb)
+    check(sameAsExample(files["data/structure_distances.csv"], "coevo_1XPB_eff09/data/structure_distances.csv"), "data/structure_distances.csv matches the CLI's byte for byte");
   const single = strFromU8(files["single_site_dashboard.html"]);
   check(single.includes('const PRELOADED_GREMLIN_COUPLINGS = {"format":"evoguide-couplings/1","encoding":"full"'), "zip single-site page embeds packed couplings like the CLI");
   check(files["single_site_dashboard.html"].length < 10e6, `zip single-site page is small (${(files["single_site_dashboard.html"].length / 1e6).toFixed(1)} MB)`);
@@ -274,6 +284,7 @@ try {
   const files2 = readZip(zip2);
   console.log("groupsim zip:", Object.keys(files2).sort().join(", "));
   for (const [n, data] of Object.entries(files2)) if (n.startsWith("data/")) writeFileSync(join(out, `groupsim_${n.slice(5)}`), data);
+  check("data/alignment_summary.json" in files2 && sameAsExample(files2["data/alignment_summary.json"], "groupsim_cbm9/data/alignment_summary.json"), "GroupSim data/alignment_summary.json matches the CLI's byte for byte");
 
   check(errors.length === 0, `no page errors${errors.length ? ":\n  " + errors.slice(0, 10).join("\n  ") : ""}`);
 } finally {

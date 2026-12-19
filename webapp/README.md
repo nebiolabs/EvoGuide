@@ -116,8 +116,14 @@ don't reach Vite. Start the dev server with `VITE_POLL=1 npm run dev`.
 ```bash
 cargo test --release -p evoguide-core   # golden fixtures + TensorFlow parity (repo root)
 npm test                                # same checks through the WebAssembly build
-npm run test:e2e -- --structure 1XPB.pdb   # full app in headless Chrome, both tools
+npm run test:e2e                       # full app in headless Chrome, both tools
 ```
+
+`test:e2e` loads `examples/structures/1XPB.pdb` unless given `--structure
+other.pdb` (or `--structure none`), and compares the downloaded
+`alignment_summary.json` and `structure_distances.csv` byte for byte with the
+example reports, so rebuild those (`examples/rebuild_examples.sh`) after changing
+either output.
 
 Regenerate the golden fixtures with
 `python crates/evoguide-core/tests/golden/generate.py`, run in the `evoguide`
@@ -194,6 +200,7 @@ Values marked ≈ are extrapolated from 3–10 iterations.
 | `gremlin_couplings.json`, `.npz`, single-site payload | From the same W: 99.994% of values identical; the rest differ by 0.001 (float32 vs float64 rounding). The packed payload and `.npz` use the CLI's layout. |
 | `pairs_pairs_*.csv` | Same rows on 1XPB (tie order within equal frequencies may differ) |
 | `structure_distances.csv` | Byte-identical (RCSB 1XPB in PDB and mmCIF, plus synthetic edge cases) |
+| `alignment_summary.json` | Byte-identical, except the wording of the lower-case warning, which names the app's menu rather than `--lowercase` |
 | `groupsim_1d_scores.csv`, `groupsim_2d_scores*.csv` | Byte-identical across methods, matrices, windows, normalisation, reference options and 2- or 3-group cases |
 
 These hold for the files downloaded from the app, not only for the engine in

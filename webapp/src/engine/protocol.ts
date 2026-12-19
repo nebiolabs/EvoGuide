@@ -10,6 +10,7 @@ export interface AlignmentReport {
   n_sequences: number;
   n_columns: number;
   policy: "insert" | "residue";
+  requested: Lowercase;
   format: "plain" | "a3m" | "a2m";
   reason: string;
   guessed: boolean;
