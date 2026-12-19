@@ -36,6 +36,16 @@ export interface Report {
 /** `data/alignment_summary.json`: the CLI writes `json.dumps(report, indent=1)`. */
 const alignmentSummary = (report: AlignmentReport) => JSON.stringify(report, null, 1);
 
+/**
+ * The CLI's alignment files: `alignment.fasta` (as analysed), the file as supplied
+ * when insertions were removed from it (`alignment_original.fasta`), and the summary.
+ */
+function alignmentFiles(data: Map<string, string>, processed: string, original: string, report: AlignmentReport) {
+  data.set("alignment.fasta", processed);
+  if (report.format !== "plain") data.set("alignment_original.fasta", original);
+  data.set("alignment_summary.json", alignmentSummary(report));
+}
+
 /** Coupling choices for a downloaded coevolution report (CLI `--couplings*`). */
 export interface ZipOptions {
   /** What the single-site page embeds. */
@@ -94,12 +104,12 @@ async function zipFiles(entries: ZipEntry[], onProgress?: (f: number) => void): 
   return new Blob(parts as BlobPart[], { type: "application/zip" });
 }
 
-export function coevoReport(result: CoevoResult, fastaText: string, structureName: string | null, referenceName: string | null): Report {
+/** `originalText`: the alignment as uploaded; `fastaText`: as analysed. */
+export function coevoReport(result: CoevoResult, fastaText: string, originalText: string, structureName: string | null, referenceName: string | null): Report {
   const couplings = new CouplingStore(result.couplings);
   window.__evoguideCouplings = () => couplings.gremlinData();
   const data = new Map<string, string>();
-  data.set("alignment.fasta", fastaText);
-  data.set("alignment_summary.json", alignmentSummary(result.alignment));
+  alignmentFiles(data, fastaText, originalText, result.alignment);
   data.set("coevolution_contacts.csv", result.contactsCsv);
   data.set("alignment_depth.json", JSON.stringify(result.prepared.depth, null, 1));
   if (result.distances) data.set("structure_distances.csv", result.distances);
@@ -172,10 +182,9 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
   return { pages, data, zip, couplings } as Report & { couplings: CouplingStore };
 }
 
-export function groupsimReport(result: GroupSimResult, fastaText: string): Report {
+export function groupsimReport(result: GroupSimResult, fastaText: string, originalText: string): Report {
   const data = new Map<string, string>();
-  data.set("alignment.fasta", fastaText);
-  data.set("alignment_summary.json", alignmentSummary(result.alignment));
+  alignmentFiles(data, fastaText, originalText, result.alignment);
   data.set("groupsim_1d_scores.csv", result.csv1d);
   if (result.csv2d) data.set("groupsim_2d_scores.csv", result.csv2d);
   if (result.csv2dCounts) data.set("groupsim_2d_scores_with_counts.csv", result.csv2dCounts);

@@ -271,11 +271,12 @@ $("coevo-run").addEventListener("click", async () => {
   running("coevo", true);
   setStatus("coevo", "Starting…", 0.01);
   const started = performance.now();
+  const uploaded = coevo.text; // kept as data/alignment_original.fasta when insertions are removed
   try {
     const m = await engine.request<Extract<WorkerMessage, { type: "coevo-result" }>>(
       {
         type: "coevo-run",
-        fasta: encoder.encode(coevo.text).buffer as ArrayBuffer,
+        fasta: encoder.encode(uploaded).buffer as ArrayBuffer,
         name: coevo.name,
         options,
         backend,
@@ -297,7 +298,7 @@ $("coevo-run").addEventListener("click", async () => {
     const ref = options.reference;
     // Report templates (and inlined d3) are loaded on first use.
     const { coevoReport } = await import("../reports/bundle");
-    const report = coevoReport(r, r.processedFasta, coevo.structure?.name ?? null, ref);
+    const report = coevoReport(r, r.processedFasta, uploaded, coevo.structure?.name ?? null, ref);
     const summary =
       `${r.prepared.n.toLocaleString()} sequences · ${r.prepared.l} modeled columns · N<sub>eff</sub> ${r.prepared.neff.toFixed(1)} · ` +
       `L ${r.prepared.depth.reference_length.toLocaleString()} reference residues · ${depthBadge(r.prepared.depth)} · ` +
@@ -470,9 +471,10 @@ $("gs-run").addEventListener("click", async () => {
   running("gs", true);
   setStatus("gs", "Starting…", 0.05);
   const started = performance.now();
+  const uploaded = gs.text;
   try {
     const m = await engine.request<Extract<WorkerMessage, { type: "groupsim-result" }>>(
-      { type: "groupsim-run", fasta: encoder.encode(gs.text).buffer as ArrayBuffer, name: gs.name, groups: currentGroups(), options: gsOptions() },
+      { type: "groupsim-run", fasta: encoder.encode(uploaded).buffer as ArrayBuffer, name: gs.name, groups: currentGroups(), options: gsOptions() },
       (msg) => {
         if (msg.type === "status") setStatus("gs", msg.message, 0.5);
       },
@@ -483,7 +485,7 @@ $("gs-run").addEventListener("click", async () => {
       `${r.groupNames.length} groups (${r.groupNames.join(", ")}) · ${r.rows1d.toLocaleString()} scored positions` +
       (r.rows2d !== undefined ? ` · ${r.rows2d.toLocaleString()} scored position pairs` : "");
     const { groupsimReport } = await import("../reports/bundle");
-    showResults("GroupSim reports", summary, [], groupsimReport(r, r.processedFasta), null);
+    showResults("GroupSim reports", summary, [], groupsimReport(r, r.processedFasta, uploaded), null);
   } catch (error) {
     if (error instanceof CancelledError) setStatus("gs", "Stopped.", 0);
     else setStatus("gs", (error as Error).message, 0, true);

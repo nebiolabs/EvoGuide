@@ -200,6 +200,7 @@ Values marked ≈ are extrapolated from 3–10 iterations.
 | `gremlin_couplings.json`, `.npz`, single-site payload | From the same W: 99.994% of values identical; the rest differ by 0.001 (float32 vs float64 rounding). The packed payload and `.npz` use the CLI's layout. |
 | `pairs_pairs_*.csv` | Same rows on 1XPB (tie order within equal frequencies may differ) |
 | `structure_distances.csv` | Byte-identical (RCSB 1XPB in PDB and mmCIF, plus synthetic edge cases) |
+| `alignment.fasta`, `alignment_original.fasta` | Byte-identical (1XPB, CBM9 and an A3M file); like the CLI, the file as uploaded is kept only when insertions were removed |
 | `alignment_summary.json` | Byte-identical, except the wording of the lower-case warning, which names the app's menu rather than `--lowercase` |
 | `groupsim_1d_scores.csv`, `groupsim_2d_scores*.csv` | Byte-identical across methods, matrices, windows, normalisation, reference options and 2- or 3-group cases |
 

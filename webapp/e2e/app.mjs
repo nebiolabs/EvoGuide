@@ -215,6 +215,7 @@ try {
   }
   for (const [n, data] of Object.entries(files)) if (n.startsWith("data/")) writeFileSync(join(out, `coevo_${n.slice(5)}`), data);
   check(sameAsExample(files["data/alignment_summary.json"], "coevo_1XPB_eff09/data/alignment_summary.json"), "data/alignment_summary.json matches the CLI's byte for byte");
+  check(!("data/alignment_original.fasta" in files), "plain FASTA: no data/alignment_original.fasta, like the CLI");
   if (structure && resolve(structure) === examplePdb)
     check(sameAsExample(files["data/structure_distances.csv"], "coevo_1XPB_eff09/data/structure_distances.csv"), "data/structure_distances.csv matches the CLI's byte for byte");
   const single = strFromU8(files["single_site_dashboard.html"]);
@@ -262,6 +263,23 @@ try {
   await page.selectOption("#couplings-mode", "none");
   const noneFiles = await downloadZip("coevo_report_none.zip");
   check(!strFromU8(noneFiles["single_site_dashboard.html"]).includes("const PRELOADED_GREMLIN_COUPLINGS"), "couplings none: single-site page embeds no couplings");
+
+  // A3M input: the zip holds the alignment as analysed, the file as uploaded and the
+  // summary, each matching what the CLI wrote for the same file (golden fixtures).
+  const alignmentFixtures = join(root, "..", "crates", "evoguide-core", "tests", "fixtures", "alignment");
+  const fixtureText = (name) => readFileSync(join(alignmentFixtures, name), "utf8");
+  await page.setInputFiles("#coevo-fasta", join(alignmentFixtures, "inserts.a3m"));
+  await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 60_000, polling: 200 });
+  await page.click("#coevo-run");
+  await page.waitForFunction(() => /^Done in/.test(document.getElementById("coevo-status").textContent) || document.getElementById("coevo-status").classList.contains("error"), null, { timeout: 120_000, polling: 200 });
+  check(!(await page.$eval("#coevo-status", (e) => e.classList.contains("error"))), `A3M coevolution run: ${await page.textContent("#coevo-status")}`);
+  const a3mFiles = await downloadZip("coevo_report_a3m.zip");
+  for (const [zipName, fixture] of [
+    ["data/alignment.fasta", "expected_inserts_a3m.fasta"],
+    ["data/alignment_original.fasta", "inserts.a3m"],
+    ["data/alignment_summary.json", "expected_inserts_a3m.json"],
+  ])
+    check(zipName in a3mFiles && strFromU8(a3mFiles[zipName]) === fixtureText(fixture), `A3M: ${zipName} matches the CLI's byte for byte`);
 
   // ---------------------------------------------------------------- GroupSim
   await page.click('.tool-tab[data-tool="groupsim"]');
