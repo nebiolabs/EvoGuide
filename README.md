@@ -4,7 +4,11 @@ EvoGuide is a bioinformatics toolkit for analyzing protein multiple-sequence
 alignments. It provides command-line tools for coevolution analysis and
 functional divergence scoring, and generates interactive HTML reports.
 
-# Quickstart
+# Web version
+
+[https://nebiolabs.github.io/EvoGuide/](https://nebiolabs.github.io/EvoGuide/)
+
+# Local version quickstart
 
 From a checkout of the repository, create the Conda environment and install
 EvoGuide:
@@ -155,9 +159,11 @@ structure distances) and GroupSim — locally in the browser, with the same
 options, the same interactive reports and the same `data/` files as the CLI.
 It uses a Rust/WebAssembly engine (`crates/`) with multithreading and an
 optional WebGPU path, and handles alignments up to roughly 1,000 modeled
-columns. See the [web app guide](webapp/README.md) for usage, development and
-GitHub Pages deployment, and [docs/cli-quirks.md](docs/cli-quirks.md) for CLI
-behaviours the port reproduces.
+columns; above that it warns that runs may be slow or run out of memory, and
+like the CLI it stops above 1,800 (see [Alignment size](#alignment-size)). See
+the [web app guide](webapp/README.md) for usage, development and GitHub Pages
+deployment, and [docs/cli-quirks.md](docs/cli-quirks.md) for CLI behaviours the
+port reproduces.
 
 ## Alignment input
 
@@ -231,8 +237,10 @@ EvoGuide's default `--eff-cutoff 0.9` gives a somewhat larger N<sub>eff</sub>.
 
 The value is printed when the tool runs, written to
 `data/alignment_depth.json`, and shown in a banner at the top of the
-coevolution dashboard with a `?` that explains it. Below 1 the CLI prints a
-warning and the banner turns red; between 1 and 5 it is amber.
+coevolution dashboard with a `?` that explains it. Below 1 the CLI warns that
+most predicted pairs are likely noise, and the banner turns red; between 1 and
+5 it warns that weaker pairs and individual couplings are less reliable, and
+the banner is amber.
 
 The single-site page embeds the per-residue coupling z-scores in compressed
 form: about 1.6 MB for a 263-residue reference, growing with the square of its
@@ -244,6 +252,13 @@ not scored, with `msa_pos`, `ref_pos`, `ref_aa`, `alphabet`, `min_sep`, `mean`
 and `std`; open it with `numpy.load`). `--couplings-json` also writes the same
 values as `data/gremlin_couplings.json`, rounded to 3 decimals; that file is
 large (about 150 MB for 263 residues).
+
+### Alignment size
+
+GREMLIN's memory use grows with the square of the number of modeled columns
+(those left after gap filtering). Both the CLI and the web app stop with an
+error above 1,800 modeled columns: lower `--gap-cutoff` to drop more gappy
+columns, or trim the alignment.
 
 
 ## GroupSim

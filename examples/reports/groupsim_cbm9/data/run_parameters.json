@@ -1,6 +1,6 @@
 {
  "tool": "evoguide-groupsim",
- "evoguide_version": "0.1.0",
+ "evoguide_version": "1.0.0",
  "inputs": {
   "alignment": "cbm9.ali",
   "groups_file": "cbm9_groups.csv"
