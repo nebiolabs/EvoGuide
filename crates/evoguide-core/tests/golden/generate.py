@@ -208,7 +208,7 @@ def structure_fixtures():
                         continue
                     add("ATOM", name, "", res, chain, k, "", el, model, base)
             if chain == "A":
-                # Insertion-code residue merges with residue 4 in distances.py.
+                # Insertion-code residue 4A: a residue of its own, between 4 and 5.
                 for name, el in (("N", "N"), ("CA", "C")):
                     add("ATOM", name, "", "SER", "A", 4, "A", el, model, (3.8 * 4.5, 0, 0))
                 add("HETATM", "SE", "", "MSE", "A", 50, "", "SE", model, (0, 5, 5))

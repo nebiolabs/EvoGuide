@@ -398,7 +398,8 @@ def build_parser():
     parser.add_argument("--structure-chain", default="A",
                         help="Chain to use from structure file ('all' for every chain)")
     parser.add_argument("--structure-min-sep", type=int, default=0,
-                        help="Minimum sequence separation for structure distance pairs")
+                        help="Minimum sequence separation for structure distance pairs, "
+                             "counted along the chain (each insertion-coded residue adds one)")
     parser.add_argument("--lowercase", choices=list(LOWERCASE_POLICIES), default="auto",
                         help="What lower-case letters and '.' mean: 'insert' removes them as "
                              "insertions relative to the query (A3M/A2M), 'residue' upper-cases "

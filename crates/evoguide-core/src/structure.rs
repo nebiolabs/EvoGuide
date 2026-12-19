@@ -2,8 +2,8 @@
 //!
 //! Follows the biotite-based CLI: model 1 only; first letter alt-loc per residue;
 //! mmCIF author fields; HETATM, solvent (HOH/SOL) and hydrogen atoms removed;
-//! standard amino acids only; residues keyed by (chain, residue number) — insertion
-//! codes merge with the base residue. Coordinates are float32; differences are
+//! standard amino acids only; residues keyed by (chain, residue number, insertion
+//! code), so `52` and `52A` stay separate. Coordinates are float32; differences are
 //! taken in float32 and squared/summed in float64, as in the CLI.
 
 use crate::Error;
@@ -54,6 +54,8 @@ struct Atom {
 pub struct Residue {
     pub chain: String,
     pub resseq: i64,
+    /// PDB insertion code (`A` in `52A`), empty when there is none.
+    pub ins_code: String,
     pub resname: u8,
     pub coords: Vec<[f32; 3]>,
 }
@@ -324,7 +326,7 @@ pub fn parse_structure(
     };
     let atoms = first_altloc(atoms);
     let mut residues: Vec<Residue> = Vec::new();
-    let mut index: std::collections::HashMap<(String, i64), usize> =
+    let mut index: std::collections::HashMap<(String, i64, String), usize> =
         std::collections::HashMap::new();
     for a in atoms {
         if a.hetero || a.res_name == "HOH" || a.res_name == "SOL" || a.element == "H" {
@@ -338,11 +340,12 @@ pub fn parse_structure(
                 continue;
             }
         }
-        let key = (a.chain.clone(), a.res_id);
+        let key = (a.chain.clone(), a.res_id, a.ins_code.clone());
         let k = *index.entry(key).or_insert_with(|| {
             residues.push(Residue {
                 chain: a.chain.clone(),
                 resseq: a.res_id,
+                ins_code: a.ins_code.clone(),
                 resname: code,
                 coords: Vec::new(),
             });
@@ -350,22 +353,47 @@ pub fn parse_structure(
         });
         residues[k].coords.push(a.xyz);
     }
-    residues.sort_by(|a, b| (a.chain.as_str(), a.resseq).cmp(&(b.chain.as_str(), b.resseq)));
+    residues.sort_by(|a, b| {
+        (a.chain.as_str(), a.resseq, a.ins_code.as_str())
+            .cmp(&(b.chain.as_str(), b.resseq, b.ins_code.as_str()))
+    });
     Ok(residues)
 }
 
+/// Position of each residue along its chain, for `min_sep` (`chain_positions`).
+/// Residues must be sorted as [`parse_structure`] returns them. Each step along a
+/// chain adds the gap in residue number, or 1 when the number repeats (an insertion
+/// code), so `52, 52A, 52B, 53` sit at 52, 53, 54, 55. Without insertion codes this
+/// is the residue number itself.
+fn chain_positions(residues: &[Residue]) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::with_capacity(residues.len());
+    for (k, r) in residues.iter().enumerate() {
+        let pos = match k.checked_sub(1).map(|p| (p, &residues[p])) {
+            Some((p, prev)) if prev.chain == r.chain => {
+                out[p] + (r.resseq.saturating_sub(prev.resseq)).max(1)
+            }
+            _ => r.resseq,
+        };
+        out.push(pos);
+    }
+    out
+}
+
 /// `structure_distances.csv`: minimum heavy-atom distance for residue pairs i < j,
-/// keeping same-chain pairs with |Δresseq| >= `min_sep`. Labels are `V59`, or
-/// `A:V59` when the residues span more than one chain.
+/// keeping same-chain pairs at least `min_sep` apart along the chain (residue
+/// numbers, plus one per insertion code). Labels are `V59` (`S52A` with an
+/// insertion code), or `A:V59` when the residues span more than one chain.
 pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
     use rayon::prelude::*;
     let n = residues.len();
     let with_chain = residues.iter().any(|r| r.chain != residues[0].chain);
+    let positions = chain_positions(residues);
+    let positions = positions.as_slice();
     let label = |r: &Residue| {
         if with_chain {
-            format!("{}:{}{}", r.chain, r.resname as char, r.resseq)
+            format!("{}:{}{}{}", r.chain, r.resname as char, r.resseq, r.ins_code)
         } else {
-            format!("{}{}", r.resname as char, r.resseq)
+            format!("{}{}{}", r.resname as char, r.resseq, r.ins_code)
         }
     };
     let lines: Vec<String> = (0..n)
@@ -375,7 +403,7 @@ pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
             (i + 1..n).filter_map(move |j| {
                 let rj = &residues[j];
                 // One rule everywhere: keep pairs at least `min_sep` apart.
-                if ri.chain == rj.chain && (ri.resseq - rj.resseq).abs() < min_sep {
+                if ri.chain == rj.chain && (positions[i] - positions[j]).abs() < min_sep {
                     return None;
                 }
                 let mut best = f64::INFINITY;

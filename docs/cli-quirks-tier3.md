@@ -1,7 +1,7 @@
 # Remaining work from docs/cli-quirks.md
 
-Two items from [cli-quirks.md](cli-quirks.md) are still open (C7 and R5 in
-this list are done). They were left out
+One item from [cli-quirks.md](cli-quirks.md) is still open, G10 (C7, R5 and S1
+in this list are done). They were left out
 of the first two rounds because each is a design change rather than a fix, not
 because they are low value. Each section below is self-contained: take one, ignore
 the rest.
@@ -130,36 +130,17 @@ with real precedence (`!`, then `&`, then `|`) and nested parentheses;
 
 ---
 
-## S1 -- insertion-coded residues are merged
+## S1 -- done
 
-**Problem.** Structure parsing keys residues by (chain, residue number) only, so a
-residue with an insertion code merges into the base residue and inherits the first
-residue's name. Antibody numbering (Kabat/Chothia) uses insertion codes heavily,
-so for an antibody structure the distances are quietly wrong -- atoms from two
-residues are pooled.
-
-**Where.** `src/evoguide/coevo/distances.py:64` (`key = (chain, resseq)`) and
-`crates/evoguide-core/src/structure.rs:341` (`let key = (a.chain.clone(),
-a.res_id)`). The insertion code is already parsed on the Rust side (`ins_code`,
-`structure.rs:48,136,264`) and is already part of the alt-loc identity check at
-`structure.rs:291` -- it is only dropped when residues are keyed. The Python side
-reads it via biotite and would need `atom.ins_code`.
-
-**Approach.** Key by (chain, residue number, insertion code) and label as `52A`
-(and `A:52A` in multi-chain output, following the S2 convention already in place).
-Keep ordering stable: sort by (chain, number, insertion code) so `52` precedes
-`52A`.
-
-Watch `--structure-min-sep`, which compares residue numbers: two residues `52` and
-`52A` are adjacent in the chain but have separation 0 under the current rule, so
-decide whether sequence separation should count positions in the ordered chain
-rather than raw numbers. That choice interacts with cli-quirks C4/S3, which
-unified the min_sep rule.
-
-**Verification.** `crates/evoguide-core/tests/golden/generate.py` already builds a
-synthetic structure containing an insertion-coded residue (`SER A 4 A`, in
-`structure_fixtures()`) precisely to exercise this, and the current expected
-output has it merged. Regenerate and confirm the fixture gains the extra residue.
+Residues are keyed by (chain, number, insertion code) in `distances.py` and
+`structure.rs`, sorted in that order, and labelled `S52A` (`A:S52A` with several
+chains). For `--structure-min-sep`, separation is counted along the ordered chain
+(`chain_positions` on both sides): each step adds the gap in residue number, or 1
+when the number repeats. So `52, 52A, 53` sit at 52, 53, 54, and gaps in numbering
+still count as before. Without insertion codes this is the residue number itself,
+so the C4/S3 rule (`abs(Δ) ≥ min_sep`) and its output are unchanged; two real PDB
+files gave byte-identical CSVs before and after. The `SER A 4 A` residue in the
+synthetic fixture is now its own residue.
 
 ---
 
