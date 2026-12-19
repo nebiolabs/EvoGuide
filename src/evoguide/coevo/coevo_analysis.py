@@ -27,6 +27,7 @@ pd.DataFrame
 """
 
 import os
+import sys
 # Suppress TensorFlow INFO and WARNING logs for cleaner error outputs
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
@@ -108,6 +109,76 @@ def mk_msa(seqs, gap_cutoff=0.5, eff_cutoff=0.8):
         "ncol": msa.shape[1],
         "ncol_ori": msa_ori.shape[1]
     }
+
+
+# Neff/L below this: too few effective sequences for meaningful couplings
+# (Kamisetty et al. 2013; Ovchinnikov et al. 2014). At or above NEFF_PER_L_RELIABLE
+# the couplings are reliable. Same values as the browser engine (coevo.rs).
+NEFF_PER_L_USABLE = 1.0
+NEFF_PER_L_RELIABLE = 5.0
+
+
+def alignment_depth(msa, ref_seq, ref_name, eff_cutoff, gap_cutoff, filter_on_ref):
+    """Neff/L, the depth of the alignment, as written to ``data/alignment_depth.json``.
+
+    L is the length of the reference sequence (its non-gap characters), not the
+    number of modeled columns: it does not move with the gap filter, and it is the
+    protein length the published thresholds are quoted against.
+    """
+    neff = float(msa["neff"])
+    reference_length = sum(1 for c in ref_seq if c != "-")
+    neff_per_l = neff / reference_length if reference_length else 0.0
+    if neff_per_l < NEFF_PER_L_USABLE:
+        level = "low"
+    elif neff_per_l < NEFF_PER_L_RELIABLE:
+        level = "moderate"
+    else:
+        level = "good"
+    return {
+        "neff": round(neff, 2),
+        "reference_length": reference_length,
+        "neff_per_l": round(neff_per_l, 6),
+        "level": level,
+        "usable_min": NEFF_PER_L_USABLE,
+        "reliable_min": NEFF_PER_L_RELIABLE,
+        "reference": str(ref_name),
+        "n_sequences": int(msa["nrow"]),
+        "modeled_columns": int(msa["ncol"]),
+        "eff_cutoff": float(eff_cutoff),
+        "gap_cutoff": float(gap_cutoff),
+        "filter_on_ref": bool(filter_on_ref),
+    }
+
+
+def format_ratio(x):
+    """Neff/L for display: two decimals, but never a bare '0.00' for a small ratio."""
+    if x >= 1 or x == 0:
+        return f"{x:,.2f}"
+    return f"{x:#.2g}"
+
+
+def depth_messages(depth):
+    """(summary line, warning or None) describing ``alignment_depth()``."""
+    ratio = format_ratio(depth["neff_per_l"])
+    summary = (
+        f"Alignment depth: Neff = {depth['neff']:,.1f}, L = {depth['reference_length']:,} "
+        f"reference residues, Neff/L = {ratio} "
+        f"({depth['modeled_columns']:,} columns modeled)"
+    )
+    if depth["level"] == "low":
+        warning = (
+            f"Neff/L = {ratio} is below {depth['usable_min']:g}: the alignment "
+            "has too few effective sequences for reliable coevolution, and most predicted pairs "
+            "are likely noise. Add more diverse sequences."
+        )
+    elif depth["level"] == "moderate":
+        warning = (
+            f"Neff/L = {ratio} is below {depth['reliable_min']:g}: top-ranked "
+            "pairs are informative, but weaker pairs and individual couplings are less reliable."
+        )
+    else:
+        warning = None
+    return summary, warning
 
 
 def opt_adam(loss, name, var_list=None, lr=1.0, b1=0.9, b2=0.999, b_fix=False):
@@ -401,6 +472,12 @@ def run_gremlin_analysis(
         msa['ncol'] = msa['msa'].shape[1]
         print(f"Filtered MSA from {original_ncol} to {msa['ncol']} columns based on reference gaps")
     
+    depth = alignment_depth(msa, ref_seq, ref_name, eff_cutoff, gap_cutoff, filter_on_ref)
+    summary, warning = depth_messages(depth)
+    print(summary)
+    if warning:
+        print(f"Warning: {warning}", file=sys.stderr, flush=True)
+
     # Check if filtered MSA is too large for GREMLIN
     _MAX_COLUMNS = 1800
     ncol = msa['ncol']
@@ -437,6 +514,10 @@ def run_gremlin_analysis(
         ignore_gap=ignore_gap
     )
     
+    # Carried on the MRF so the pipeline can write data/alignment_depth.json and
+    # put the banner on the dashboard; the scoring code ignores the extra key.
+    mrf["depth"] = depth
+
     # Generate contact matrix
     mtx = get_mtx(mrf)
     

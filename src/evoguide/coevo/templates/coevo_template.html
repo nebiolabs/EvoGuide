@@ -530,6 +530,117 @@
       visibility: visible;
     }
 
+    /*   Alignment depth (Neff/L) banner   */
+    .depth-banner {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 0 14px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border-left: 4px solid #27ae60;
+      background: #eaf7ef;
+      color: #2c3e50;
+      font-size: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .depth-banner[hidden] { display: none; }
+    .depth-banner.depth-moderate { border-left-color: #e08e0b; background: #fff5e0; }
+    .depth-banner.depth-low { border-left-color: #c0392b; background: #fdecea; }
+    .depth-value { font-size: 16px; font-weight: 600; white-space: nowrap; }
+    .depth-detail { color: #555; white-space: nowrap; }
+    .depth-pill {
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #27ae60;
+      color: white;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+    }
+    .depth-moderate .depth-pill { background: #e08e0b; }
+    .depth-low .depth-pill { background: #c0392b; }
+    .depth-message { color: #2c3e50; }
+
+    .depth-help { position: relative; display: inline-flex; }
+    .depth-help-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #007bff;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: help;
+      transition: all 0.2s ease;
+    }
+    .depth-help-icon:hover, .depth-help-icon:focus { background: #0056b3; transform: scale(1.1); outline: none; }
+    .depth-help-icon:focus-visible { box-shadow: 0 0 0 3px rgba(0,123,255,.35); }
+    .depth-tooltip {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: -12px;
+      z-index: 1000;
+      width: 440px;
+      max-width: calc(100vw - 40px);
+      padding: 14px 16px;
+      border-radius: 8px;
+      background: rgba(20, 24, 28, 0.96);
+      color: #f1f3f5;
+      font-size: 12.5px;
+      font-weight: normal;
+      line-height: 1.5;
+      text-align: left;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+      pointer-events: none;
+    }
+    .depth-tooltip::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: var(--arrow, 16px);
+      border: 6px solid transparent;
+      border-top: 0;
+      border-bottom-color: rgba(20, 24, 28, 0.96);
+    }
+    .depth-help:hover .depth-tooltip, .depth-help:focus-within .depth-tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+    }
+    .depth-tooltip h5 { margin: 0 0 6px; font-size: 14px; color: white; }
+    .depth-tooltip p { margin: 0 0 8px; }
+    .depth-formula {
+      margin: 0 0 10px;
+      padding: 6px 10px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.08);
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 13px;
+      color: white;
+    }
+    .depth-tooltip dl { margin: 0 0 8px; }
+    .depth-tooltip dt { font-weight: 600; color: white; }
+    .depth-tooltip dd { margin: 0 0 6px 0; color: #ced4da; }
+    .depth-scale { width: 100%; margin: 4px 0 8px; border-collapse: collapse; box-shadow: none; background: transparent; font-size: 12px; }
+    .depth-scale td { padding: 3px 6px; border: 0; border-top: 1px solid rgba(255,255,255,0.12); color: #ced4da; white-space: normal; }
+    .depth-scale td:first-child { width: 58px; font-family: 'SFMono-Regular', Consolas, monospace; color: white; white-space: nowrap; }
+    .depth-scale tbody tr, .depth-scale tbody tr:hover { cursor: default; background: transparent; }
+    .depth-scale tr.current td { background: rgba(255,255,255,0.1); color: white; font-weight: 600; }
+    .depth-scale .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+    .depth-refs { margin: 0; color: #adb5bd; font-size: 11px; }
+
     /*   Section Header for Matrix and Frequency Panels   */
     .section-header {
       display: flex;
@@ -561,6 +672,9 @@
     </span>
   </h1>
 
+
+  <!-- Alignment depth (Neff/L); filled in by renderAlignmentDepth() when a run supplies it -->
+  <div id="alignmentDepth" class="depth-banner" role="status" hidden></div>
 
   <!-- Main Content: Table and Analysis Panels -->
   <div class="main-content">
@@ -669,6 +783,80 @@
       // Tooltips are now positioned via CSS relative to their container
       // No JavaScript repositioning needed - this keeps tooltips within their parent containers
     });
+
+    // Keep a depth tooltip inside the window: it is anchored to the "?" icon,
+    // which can sit near an edge in a narrow window.
+    function clampDepthTooltip(help) {
+      const tip = help.querySelector('.depth-tooltip');
+      if (!tip) return;
+      tip.style.left = '';
+      const margin = 8;
+      const r = tip.getBoundingClientRect();  // laid out even while hidden
+      let shift = 0;
+      if (r.right > window.innerWidth - margin) shift = window.innerWidth - margin - r.right;
+      if (r.left + shift < margin) shift = margin - r.left;
+      if (shift) tip.style.left = `${parseFloat(getComputedStyle(tip).left) + shift}px`;
+      // Keep the arrow under the "?" after a shift.
+      const h = help.getBoundingClientRect();
+      const arrow = h.left + h.width / 2 - (r.left + shift) - 6;
+      tip.style.setProperty('--arrow', `${Math.min(Math.max(arrow, 10), r.width - 22)}px`);
+    }
+    ['pointerover', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
+      const help = e.target && e.target.closest ? e.target.closest('.depth-help') : null;
+      if (help) clampDepthTooltip(help);
+    }));
+
+    // Alignment depth, Neff/L. `depth` is the object in data/alignment_depth.json.
+    // L is the reference sequence length, not the number of modeled columns.
+    function renderAlignmentDepth(depth) {
+      const box = document.getElementById('alignmentDepth');
+      if (!box || !depth) return;
+      const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const fmt = (x, d) => Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+      // Two decimals, but never a bare "0.00" for a small ratio.
+      const ratio = (x) => (x >= 1 || x === 0 ? fmt(x, 2) : Number(x).toPrecision(2));
+      const pct = (x) => `${Math.round(Number(x) * 100)}%`;
+      const lo = depth.usable_min, hi = depth.reliable_min;
+      const levels = {
+        low: { pill: 'Low', colour: '#e74c3c', message: 'Too few effective sequences: most predicted pairs are likely noise. Add more diverse sequences before relying on these results.' },
+        moderate: { pill: 'Moderate', colour: '#f0a020', message: 'Usable: top-ranked pairs are informative, but weaker pairs and individual couplings are less reliable.' },
+        good: { pill: 'Good', colour: '#2ecc71', message: 'Deep enough for reliable couplings.' },
+      };
+      const level = levels[depth.level] || levels.low;
+      const extraColumns = depth.modeled_columns > depth.reference_length
+        ? ` That is more than the reference has residues (reference filtering is off), so N<sub>eff</sub> per modeled column is lower: ${fmt(depth.neff / depth.modeled_columns, 2)}.`
+        : '';
+      const row = (key, range, text) =>
+        `<tr class="${depth.level === key ? 'current' : ''}"><td><span class="swatch" style="background:${levels[key].colour}"></span>${range}</td><td>${text}</td></tr>`;
+
+      box.className = `depth-banner depth-${esc(depth.level)}`;
+      box.innerHTML = `
+        <span class="depth-value">N<sub>eff</sub>/L = ${ratio(depth.neff_per_l)}</span>
+        <span class="depth-pill">${level.pill}</span>
+        <span class="depth-detail">N<sub>eff</sub> ${fmt(depth.neff, 1)} · L ${depth.reference_length.toLocaleString()} reference residues</span>
+        <span class="depth-help">
+          <span class="depth-help-icon" tabindex="0" role="button" aria-label="What is Neff/L?" aria-describedby="depthTooltip">?</span>
+          <div class="depth-tooltip" id="depthTooltip" role="tooltip">
+            <h5>Alignment depth: N<sub>eff</sub>/L</h5>
+            <div class="depth-formula">N<sub>eff</sub>/L = ${fmt(depth.neff, 1)} / ${depth.reference_length.toLocaleString()} = ${ratio(depth.neff_per_l)}</div>
+            <dl>
+              <dt>N<sub>eff</sub>, effective number of sequences</dt>
+              <dd>Each of the ${depth.n_sequences.toLocaleString()} sequences gets weight 1/m, where m is the number of sequences (itself included) at &ge; ${pct(depth.eff_cutoff)} identity to it over the columns with &lt; ${pct(depth.gap_cutoff)} gaps. N<sub>eff</sub> is the sum of the weights, so a cluster of near-identical sequences counts about once.</dd>
+              <dt>L, reference length</dt>
+              <dd>Residues in the reference sequence <em>${esc(depth.reference)}</em>, gaps not counted: ${depth.reference_length.toLocaleString()}. GREMLIN modeled ${depth.modeled_columns.toLocaleString()} alignment columns.${extraColumns}</dd>
+            </dl>
+            <p>GREMLIN fits a 20&times;20 coupling matrix for every pair of positions, so the number of parameters grows with L&sup2;. N<sub>eff</sub>/L measures how much independent sequence data backs each position.</p>
+            <table class="depth-scale">
+              ${row('low', `&lt; ${lo}`, 'Too shallow: few pairs stand out from noise.')}
+              ${row('moderate', `${lo}&ndash;${hi}`, 'Usable: top-ranked contacts are informative.')}
+              ${row('good', `&ge; ${hi}`, 'Reliable couplings.')}
+            </table>
+            <p class="depth-refs">Thresholds: Kamisetty et al., PNAS 2013; Ovchinnikov et al., eLife 2014. They are usually quoted for sequence weighting at 80% identity; a higher identity cutoff gives a somewhat larger N<sub>eff</sub>.</p>
+          </div>
+        </span>
+        <span class="depth-message">${level.message}</span>`;
+      box.hidden = false;
+    }
 
     let csvLoaded = false;
     let fastaLoaded = false;

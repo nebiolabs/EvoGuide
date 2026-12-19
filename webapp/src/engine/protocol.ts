@@ -61,11 +61,30 @@ export interface GroupSimOptions {
   lowercase: Lowercase; // --lowercase auto
 }
 
+/** Alignment depth Neff/L (`data/alignment_depth.json`). L is the reference length. */
+export interface AlignmentDepth {
+  neff: number;
+  /** L: residues in the reference sequence (gaps excluded). */
+  reference_length: number;
+  neff_per_l: number;
+  /** < usable_min: "low"; < reliable_min: "moderate"; otherwise "good". */
+  level: "low" | "moderate" | "good";
+  usable_min: number;
+  reliable_min: number;
+  reference: string;
+  n_sequences: number;
+  modeled_columns: number;
+  eff_cutoff: number;
+  gap_cutoff: number;
+  filter_on_ref: boolean;
+}
+
 export interface Prepared {
   n: number;
   ncol: number;
   l: number;
   neff: number;
+  depth: AlignmentDepth;
   estimateBytes: number;
   estimateMacs: number;
   gpuBytes: number;

@@ -1,6 +1,6 @@
 //! JavaScript bindings for the EvoGuide engine.
 
-use evoguide_core::coevo::{self, CoevoOptions, CoevoResult};
+use evoguide_core::coevo::{self, AlignmentDepth, CoevoOptions, CoevoResult};
 use evoguide_core::fasta::{parse_alignment, Alignment, AlignmentReport, Lowercase};
 use evoguide_core::gremlin::{self, estimate_bytes, estimate_macs_per_iteration};
 use evoguide_core::groupsim::{self, GroupSimOptions, GsMsa, Matrix, Method};
@@ -131,6 +131,17 @@ impl CoevoJob {
     #[wasm_bindgen(getter)]
     pub fn neff(&self) -> Result<f64, JsError> {
         Ok(self.msa()?.neff)
+    }
+
+    /// Alignment depth (Neff, L = reference length, Neff/L, level) as JSON;
+    /// the CLI writes the same object to `data/alignment_depth.json`.
+    #[wasm_bindgen(getter, js_name = depthJson)]
+    pub fn depth_json(&self) -> Result<String, JsError> {
+        let (reference, msa) = self
+            .prepared
+            .as_ref()
+            .ok_or_else(|| JsError::new("call configure() first"))?;
+        Ok(AlignmentDepth::new(&self.aln, *reference, msa, &self.opts.filter).to_json())
     }
 
     /// Estimated resident bytes for the CPU fit.

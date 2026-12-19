@@ -4,7 +4,7 @@ use crate::fasta::{reference_labels, Alignment};
 use crate::gremlin::{self, GremlinOptions, Mrf, Progress};
 use crate::msa::{build_model_msa, FilterOptions, ModelMsa};
 use crate::stats::{apc, boxcox_zscore};
-use crate::table::{json_str, py_float};
+use crate::table::{json_str, py_float, py_round};
 use crate::Error;
 
 /// CLI hard limit (`_MAX_COLUMNS` in coevo_analysis.py).
@@ -73,6 +73,79 @@ pub fn prepare(aln: &Alignment, opts: &CoevoOptions) -> Result<(usize, ModelMsa)
         )));
     }
     Ok((reference, msa))
+}
+
+/// Neff/L below this: too few effective sequences for meaningful couplings
+/// (Kamisetty et al. 2013; Ovchinnikov et al. 2014).
+pub const NEFF_PER_L_USABLE: f64 = 1.0;
+/// Neff/L at or above this: couplings are reliable.
+pub const NEFF_PER_L_RELIABLE: f64 = 5.0;
+
+/// Alignment depth, Neff/L. L is the length of the reference sequence (its
+/// non-gap characters), not the number of modeled columns. Same fields as
+/// `alignment_depth()` in the Python CLI, and `data/alignment_depth.json`.
+#[derive(Debug, Clone)]
+pub struct AlignmentDepth {
+    /// Sum of sequence weights (see `ModelMsa::weights`).
+    pub neff: f64,
+    /// L: residues in the reference sequence.
+    pub reference_length: usize,
+    /// `neff / reference_length` (0 for an empty reference).
+    pub neff_per_l: f64,
+    pub reference: String,
+    pub n_sequences: usize,
+    pub modeled_columns: usize,
+    pub eff_cutoff: f64,
+    pub gap_cutoff: f64,
+    pub filter_on_ref: bool,
+}
+
+impl AlignmentDepth {
+    pub fn new(aln: &Alignment, reference: usize, msa: &ModelMsa, filter: &FilterOptions) -> Self {
+        let reference_length = aln.row(reference).iter().filter(|&&c| c != b'-').count();
+        Self {
+            neff: msa.neff,
+            reference_length,
+            neff_per_l: if reference_length > 0 { msa.neff / reference_length as f64 } else { 0.0 },
+            reference: aln.headers[reference].clone(),
+            n_sequences: msa.n,
+            modeled_columns: msa.l,
+            eff_cutoff: filter.eff_cutoff,
+            gap_cutoff: filter.gap_cutoff,
+            filter_on_ref: filter.filter_on_ref,
+        }
+    }
+
+    /// `"low"` (< 1), `"moderate"` (1 to < 5) or `"good"` (≥ 5).
+    pub fn level(&self) -> &'static str {
+        if self.neff_per_l < NEFF_PER_L_USABLE {
+            "low"
+        } else if self.neff_per_l < NEFF_PER_L_RELIABLE {
+            "moderate"
+        } else {
+            "good"
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        format!(
+            "{{\"neff\": {}, \"reference_length\": {}, \"neff_per_l\": {}, \"level\": {}, \
+             \"usable_min\": {}, \"reliable_min\": {}, \"reference\": {}, \"n_sequences\": {}, \
+             \"modeled_columns\": {}, \"eff_cutoff\": {}, \"gap_cutoff\": {}, \"filter_on_ref\": {}}}",
+            py_float(py_round(self.neff, 2)),
+            self.reference_length,
+            py_float(py_round(self.neff_per_l, 6)),
+            json_str(self.level()),
+            py_float(NEFF_PER_L_USABLE),
+            py_float(NEFF_PER_L_RELIABLE),
+            json_str(&self.reference),
+            self.n_sequences,
+            self.modeled_columns,
+            py_float(self.eff_cutoff),
+            py_float(self.gap_cutoff),
+            self.filter_on_ref,
+        )
+    }
 }
 
 /// Full analysis. Returns `Ok(None)` if cancelled.
@@ -349,6 +422,23 @@ impl CouplingView {
 mod tests {
     use super::*;
     use crate::gremlin::Mrf;
+
+    /// L is the reference's residue count, whatever the column filters keep.
+    #[test]
+    fn depth_uses_reference_length() {
+        let aln = crate::fasta::parse_fasta(b">ref\nAC-DEF--\n>a\nACADEFGH\n>b\nAC-DEYGH\n>c\nWWWWWWWW\n").unwrap();
+        let opts = CoevoOptions::default();
+        let (reference, msa) = prepare(&aln, &opts).unwrap();
+        let depth = AlignmentDepth::new(&aln, reference, &msa, &opts.filter);
+        assert_eq!(depth.reference_length, 5);
+        assert_eq!(depth.modeled_columns, 5);
+        assert!((depth.neff_per_l - msa.neff / 5.0).abs() < 1e-12);
+        assert_eq!(depth.level(), "low");
+        let json = depth.to_json();
+        assert!(json.contains("\"reference_length\": 5"), "{json}");
+        assert!(json.contains("\"level\": \"low\""), "{json}");
+        assert!(json.contains("\"reference\": \"ref\""), "{json}");
+    }
 
     /// Build an MRF with distinct couplings so the statistics are not degenerate.
     fn toy_mrf(l: usize) -> Mrf {

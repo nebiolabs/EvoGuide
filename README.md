@@ -185,6 +185,31 @@ Use `--structure-chain all` to include every chain; residue labels then carry
 the chain ID (`A:V59`). Structure files can be `.pdb`, `.ent`, `.cif` or
 `.mmcif`.
 
+### Alignment depth (N<sub>eff</sub>/L)
+
+Coevolution needs enough *independent* sequences. Both the CLI and the web app
+report N<sub>eff</sub>/L, where
+
+- **N<sub>eff</sub>** is the effective number of sequences: each sequence is
+  weighted 1/m, with m the number of sequences (itself included) at least
+  `--eff-cutoff` identical to it, so a cluster of near-identical sequences
+  counts about once. N<sub>eff</sub> is the sum of those weights.
+- **L** is the **length of the reference sequence** — its non-gap characters,
+  not the number of modeled columns. L does not move when gap filtering does,
+  and it is the protein length the published thresholds are quoted against.
+
+GREMLIN fits a 20x20 coupling matrix per position pair, so the parameter count
+grows as L^2 and N<sub>eff</sub>/L says how much independent data backs each
+position. The usable regime is N<sub>eff</sub>/L >= 1, with reliable couplings
+around N<sub>eff</sub>/L >= 5 (Kamisetty et al., PNAS 2013; Ovchinnikov et al.,
+eLife 2014). The thresholds are usually quoted for weighting at 80% identity;
+EvoGuide's default `--eff-cutoff 0.9` gives a somewhat larger N<sub>eff</sub>.
+
+The value is printed when the tool runs, written to
+`data/alignment_depth.json`, and shown in a banner at the top of the
+coevolution dashboard with a `?` that explains it. Below 1 the CLI prints a
+warning and the banner turns red; between 1 and 5 it is amber.
+
 The single-site page embeds the per-residue coupling z-scores in compressed
 form: about 1.6 MB for a 263-residue reference, growing with the square of its
 length. For long alignments, `--couplings topk` keeps only the strongest
@@ -209,20 +234,24 @@ seq_1,seq_3
 seq_2,seq_4
 ```
 
-Create a JSON configuration file, `groupsim.json`, that points to the group
-file:
-
-```json
-{
-  "groups_file": "groups.csv"
-}
-```
-
 Run the analysis:
 
 ```bash
-evoguide-groupsim alignment.fasta --config groupsim.json --outdir groupsim_results
+evoguide-groupsim alignment.fasta --groups-file groups.csv --outdir groupsim_results
 ```
+
+Alternatively, put the groups and options in a JSON file, `groupsim.json`, and
+pass `--config groupsim.json`. Its keys are the option names with underscores;
+every option except `--outdir` is then read from the file:
+
+```json
+{
+  "groups_file": "groups.csv",
+  "cons_win_len": 3
+}
+```
+
+`evoguide-groupsim --help` lists every option with its default.
 
 By default, GroupSim runs both 1D and 2D analysis. Add `--skip-2d` to run only
 the 1D analysis.

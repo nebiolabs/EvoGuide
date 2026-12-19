@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
+from .._cli import HelpFormatter
 from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
 from . import defaults
 from .groupsim_adapter import MSA, score_1d, score_2d
@@ -253,10 +255,91 @@ def parse_sequence_list(seq_string: str) -> List[str]:
     return [s.strip() for s in sequences.split(',') if s.strip()]
 
 
+_GROUP_FLAG = re.compile(r"--group(\d+)-(name|sequences)(?:=(.*))?", re.DOTALL)
+
+
+def extract_group_args(argv: List[str]):
+    """Take the ``--groupN-name NAME`` / ``--groupN-sequences LIST`` pairs out of ``argv``.
+
+    Returns ``(rest, groups, problems)``: ``rest`` is ``argv`` without them, for
+    argparse to parse strictly, so a mistyped option is reported rather than
+    ignored; ``groups`` maps group name to members, in order of N; ``problems``
+    lists what was wrong with the group flags (empty when they are fine).
+    """
+    rest: List[str] = []
+    found: dict = {}  # N -> {"name": str, "sequences": str}
+    problems: List[str] = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        m = _GROUP_FLAG.fullmatch(arg)
+        if not m:
+            rest.append(arg)
+            i += 1
+            continue
+        num, kind, value = int(m.group(1)), m.group(2), m.group(3)
+        flag = f"--group{m.group(1)}-{kind}"
+        if value is None:
+            if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+                problems.append(f"{flag} needs a value")
+                i += 1
+                continue
+            value = argv[i + 1]
+            i += 2
+        else:
+            i += 1
+        entry = found.setdefault(num, {})
+        if kind in entry:
+            problems.append(f"{flag} given more than once")
+        entry[kind] = value
+
+    groups: dict = {}
+    for num in sorted(found):
+        entry = found[num]
+        if "name" not in entry:
+            problems.append(f"--group{num}-sequences has no matching --group{num}-name")
+            continue
+        if "sequences" not in entry:
+            problems.append(f"--group{num}-name has no matching --group{num}-sequences")
+            continue
+        name = entry["name"].strip()
+        if name in groups:
+            problems.append(f"group name {name!r} is used more than once")
+            continue
+        groups[name] = parse_sequence_list(entry["sequences"])
+    return rest, groups, problems
+
+
+GROUPS_EPILOG = """\
+groups:
+  At least two groups are required. Members are full FASTA headers. Give them
+  in one of three ways:
+
+  --groups-file FILE   a table (.xlsx first sheet, .csv, .tsv or .txt) with
+                       one column per group, group names in row 1 and members
+                       below
+  --config FILE        a JSON file with "groups_file": "FILE" or
+                       "groups": {"name": ["header", ...], ...}; its other
+                       keys are the option names with underscores
+                       (e.g. "cons_win_len": 3, "no_normalize": true). With
+                       --config, every option except --outdir is read from
+                       the file; command-line values are ignored.
+  --groupN-name NAME --groupN-sequences "h1,h2,..."
+                       one pair per group (N = 1, 2, ...); members separated
+                       by commas or newlines
+
+example:
+  evoguide-groupsim alignment.fasta --groups-file groups.csv --outdir results
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="GroupSim Analysis Pipeline - Direct Group Input",
-        formatter_class=argparse.RawDescriptionHelpFormatter
+        description="GroupSim analysis: score alignment positions that "
+                    "distinguish two or more groups of sequences, and write "
+                    "interactive HTML dashboards.",
+        epilog=GROUPS_EPILOG,
+        formatter_class=HelpFormatter,
     )
     
     # Required arguments
@@ -266,18 +349,26 @@ def main():
     parser.add_argument(
         "--config",
         type=Path,
-        help="JSON config file with all parameters (secure method - prevents injection)"
+        help="JSON file with the groups and options (see 'groups' below)"
     )
     
     # Optional arguments (legacy support)
     parser.add_argument(
+        "--groups-file",
+        type=Path,
+        help="Groups table (.xlsx, .csv, .tsv or .txt): one column per group, "
+             "group names in row 1 (see 'groups' below)"
+    )
+    parser.add_argument(
         "--ref-name",
-        help="Reference sequence name for position mapping"
+        help="Header of the reference sequence, used for the ref_index column "
+             "and --ref-positions-only (default: first sequence)"
     )
     parser.add_argument(
         "--skip-2d",
         action="store_true",
-        help="Skip 2D position-pair analysis"
+        help="Skip the 2D position-pair analysis; its output grows with the "
+             "square of the number of columns"
     )
     parser.add_argument(
         "--lowercase",
@@ -294,25 +385,30 @@ def main():
         "--group-gap-cutoff",
         type=float,
         default=defaults.GROUP_GAP_CUTOFF,
-        help="Maximum gap fraction per group"
+        help="Skip a column when any one group has more than this fraction of gaps"
     )
     gs_group.add_argument(
         "--column-gap-cutoff",
         type=float,
         default=defaults.COLUMN_GAP_CUTOFF,
-        help="Maximum gap fraction per column"
+        help="Skip a column when more than this fraction of all sequences, "
+             "including ones in no group, have a gap there"
     )
     gs_group.add_argument(
         "--cons-win-len",
         type=int,
         default=defaults.CONS_WIN_LEN,
-        help="Conservation window length (0 disables the window)"
+        help="Half-width of the conservation window: each score is blended "
+             "with the mean conservation of up to this many scored columns on "
+             "each side (0 disables the window)"
     )
     gs_group.add_argument(
         "--lamb",
         type=float,
         default=defaults.LAMB,
-        help="Lambda parameter for window scoring"
+        help="Weight of a column's own score in the window blend: "
+             "final = lamb * score + (1 - lamb) * window conservation; "
+             "1 ignores the window"
     )
     gs_group.add_argument(
         "--max-position",
@@ -322,30 +418,38 @@ def main():
     gs_group.add_argument(
         "--no-normalize",
         action="store_true",
-        help="Output raw scores without normalization to 0-1 range"
+        help="Report raw 1D and 2D scores instead of rescaling them to 0-1 "
+             "(min-max) before the conservation window"
     )
     gs_group.add_argument(
         "--ref-positions-only",
         action="store_true",
-        help="Only analyze positions that are not gaps in the reference sequence"
+        help="Drop results at columns where the reference has a gap, in the 1D "
+             "and 2D tables. Columns are removed after scoring, so the "
+             "conservation window still uses them"
     )
     gs_group.add_argument(
         "--scoring-method",
         choices=["mod", "original"],
         default=defaults.SCORING_METHOD,
-        help="GroupSim scoring variant for 1D scores (default: mod)"
+        help="1D scoring variant. original: Capra & Singh (2008) GroupSim, "
+             "mean within-group minus mean between-group similarity (scaled by "
+             "the column's non-gap fraction unless gaps are scored). mod: that "
+             "score times the largest Jensen-Shannon divergence between any "
+             "two groups"
     )
     gs_group.add_argument(
         "--similarity-matrix",
         choices=["default", "blosum62"],
         default=defaults.SIMILARITY_MATRIX,
-        help="Amino acid similarity matrix for 1D scoring (default: identity; blosum62: BLOSUM62). "
-             "Used by both scoring methods; 2D scoring always uses identity."
+        help="Amino acid similarity matrix for 1D scoring: 'default' is identity, "
+             "'blosum62' is BLOSUM62. Used by both scoring methods; 2D scoring "
+             "always uses identity"
     )
     gs_group.add_argument(
         "--include-gaps-in-scoring",
         action="store_true",
-        help="Treat gaps as a residue type when scoring 1D columns (default: off)"
+        help="Treat gaps as a residue type when scoring 1D columns"
     )
     
     # Output
@@ -356,13 +460,21 @@ def main():
         help="Output directory for results"
     )
     
-    # Parse known arguments first
-    args, unknown = parser.parse_known_args()
-    
-    # Check if using secure config file method
-    if args.config:
-        import json
+    # The --groupN-* flags have numbered names argparse cannot declare: take
+    # them out first, then parse the rest strictly so typos are reported.
+    rest, flag_groups, problems = extract_group_args(sys.argv[1:])
+    args = parser.parse_args(rest)
+    if problems:
+        parser.error("; ".join(problems))
 
+    if args.config and flag_groups:
+        parser.error("--groupN-name/--groupN-sequences cannot be combined with --config; "
+                     "put \"groups\" or \"groups_file\" in the config file instead")
+    if args.config and args.groups_file:
+        parser.error("--groups-file cannot be combined with --config; "
+                     "put \"groups_file\" in the config file instead")
+
+    if args.config:
         
         with open(args.config, 'r') as f:
             config_data = json.load(f)
@@ -388,32 +500,13 @@ def main():
         similarity_matrix = config_data.get('similarity_matrix', defaults.SIMILARITY_MATRIX)
         
     else:
-        # Legacy mode: Parse dynamic group arguments from unknown args
-        print("Warning: Using legacy command-line mode. Consider using --config for better security.")
-        groups = {}
-        i = 0
-        while i < len(unknown):
-            arg = unknown[i]
-            if arg.startswith('--group') and '-name' in arg:
-                # Extract group number from --groupN-name
-                group_num = arg.replace('--group', '').replace('-name', '')
-                if i + 1 < len(unknown):
-                    group_name = unknown[i + 1]
-                    
-                    # Look for corresponding --groupN-sequences
-                    seq_arg = f'--group{group_num}-sequences'
-                    if seq_arg in unknown:
-                        seq_idx = unknown.index(seq_arg)
-                        if seq_idx + 1 < len(unknown):
-                            sequences_str = unknown[seq_idx + 1]
-                            sequences = parse_sequence_list(sequences_str)
-                            groups[group_name] = sequences
-                    i += 2
-                else:
-                    i += 1
-            else:
-                i += 1
-        
+        # Groups from --groups-file, or from --groupN-name/--groupN-sequences
+        groups = flag_groups
+        if args.groups_file:
+            if groups:
+                parser.error("--groups-file cannot be combined with --groupN-name/--groupN-sequences")
+            groups = parse_groups_file(args.groups_file)
+
         # Use command line arguments
         ref_name = args.ref_name
         skip_2d = args.skip_2d

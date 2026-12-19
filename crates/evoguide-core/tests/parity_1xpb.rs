@@ -102,3 +102,37 @@ fn matches_tensorflow_cli_on_1xpb() {
     assert_eq!(result.contacts[0].ref_i.as_deref(), Some("V59"));
     assert_eq!(result.contacts[0].ref_j.as_deref(), Some("A159"));
 }
+
+/// `alignment_depth.json` from the Python CLI on the same file, default options:
+/// `neff` 1.1, `reference_length` 263, `neff_per_l` 0.004185, `level` "low".
+/// Only the MSA is built here, so this runs in a debug build too.
+#[test]
+fn depth_matches_cli_on_1xpb() {
+    let bytes = std::fs::read(repo().join("examples/alignments/coevo/1XPB_aln.fasta")).unwrap();
+    let aln = parse_fasta(&bytes).unwrap();
+    let opts = CoevoOptions::default();
+    let (reference, msa) = coevo::prepare(&aln, &opts).unwrap();
+    let depth = coevo::AlignmentDepth::new(&aln, reference, &msa, &opts.filter);
+
+    assert_eq!(depth.reference_length, 263);
+    assert_eq!(depth.modeled_columns, 263);
+    assert_eq!(depth.n_sequences, 498);
+    // The CLI sums float64 weights, this crate sums f32 weights into f64: ~2e-9 apart.
+    assert!((depth.neff - 1.100_766_322_792_806_4).abs() < 1e-6, "neff {}", depth.neff);
+    assert!((depth.neff_per_l - 0.004_185).abs() < 1e-6, "neff/L {}", depth.neff_per_l);
+    assert_eq!(depth.level(), "low");
+
+    let json = depth.to_json();
+    for expected in [
+        "\"neff\": 1.1",
+        "\"reference_length\": 263",
+        "\"neff_per_l\": 0.004185",
+        "\"level\": \"low\"",
+        "\"usable_min\": 1.0",
+        "\"reliable_min\": 5.0",
+        "\"modeled_columns\": 263",
+        "\"filter_on_ref\": true",
+    ] {
+        assert!(json.contains(expected), "{expected} missing from {json}");
+    }
+}

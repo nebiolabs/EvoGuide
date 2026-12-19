@@ -217,7 +217,7 @@ def groupsim_2d_scores(
     *,
     group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF,
     column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF,
-    map_scores_to_01: bool = False,
+    map_scores_to_01: bool = defaults.NORMALIZE_SCORES,
     cons_win_len: int = defaults.CONS_WIN_LEN,
     lamb: float = defaults.LAMB,
 ) -> Dict[Tuple[int, int], Optional[float]]:
@@ -241,7 +241,7 @@ def groupsim_2d_scores(
     map_scores_to_01 : bool
         Normalize raw scores to [0,1] before ConsWin.
     cons_win_len : int
-        Window size for ConsWin; 0 disables.
+        Half-width of the ConsWin window (columns on each side); 0 disables.
     lamb : float
         Linear combination weight for ConsWin.
 

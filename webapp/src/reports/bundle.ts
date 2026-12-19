@@ -97,6 +97,7 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
   const data = new Map<string, string>();
   data.set("alignment.fasta", fastaText);
   data.set("coevolution_contacts.csv", result.contactsCsv);
+  data.set("alignment_depth.json", JSON.stringify(result.prepared.depth, null, 1));
   if (result.distances) data.set("structure_distances.csv", result.distances);
   if (result.pairs) {
     data.set("pairs_pairs_all_nonref.csv", result.pairs.none);
@@ -104,7 +105,7 @@ export function coevoReport(result: CoevoResult, fastaText: string, structureNam
     data.set("pairs_pairs_fully_filtered.csv", result.pairs.excludeBoth);
   }
   const fastaName = "alignment.fasta";
-  const covariance = () => covarianceDashboard(result.contactsCsv, fastaText, { csv: "coevolution_contacts.csv", fasta: fastaName });
+  const covariance = () => covarianceDashboard(result.contactsCsv, fastaText, { csv: "coevolution_contacts.csv", fasta: fastaName }, result.prepared.depth);
   const network = () =>
     networkDashboard(result.contactsCsv, result.distances ?? null, {
       contacts: "coevolution_contacts.csv",

@@ -11,6 +11,8 @@ import type {
 } from "../engine/protocol";
 import type { Report, ZipOptions } from "../reports/bundle";
 import { type CouplingEmbed, DEFAULT_TOP_K } from "../reports/couplings";
+import { depthBadge, depthWarning, initDepthTooltips } from "./depth";
+import { initTips } from "./tips";
 import { readXlsxRows, rowsToTsv } from "./xlsx";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -183,6 +185,9 @@ async function loadCoevoText(text: string, name: string) {
   }
 }
 
+initDepthTooltips();
+initTips();
+
 let preflightTimer = 0;
 async function preflight() {
   if (!coevo.text) return;
@@ -207,9 +212,11 @@ async function preflight() {
     const warnings: string[] = [];
     if (p.estimateBytes > WASM_LIMIT) warnings.push(`Needs ~${fmtBytes(p.estimateBytes)} on the CPU, above the browser's 4 GB WebAssembly limit — use the GPU, or trim the alignment.`);
     if (p.l > 1000) warnings.push("Above ~1,000 modeled columns runs may be slow or exceed browser memory.");
+    const shallow = depthWarning(p.depth);
+    if (shallow && p.depth.level === "low") warnings.push(shallow);
     box.innerHTML =
       `<span aria-hidden="true">↗</span><p><strong>${p.l.toLocaleString()} modeled columns</strong> of ${p.ncol.toLocaleString()} · ` +
-      `N<sub>eff</sub> ${p.neff.toFixed(1)} · memory ~${fmtBytes(p.estimateBytes)} (CPU) / ~${fmtBytes(p.gpuBytes)} (GPU) · ` +
+      `N<sub>eff</sub> ${p.neff.toFixed(1)} · L ${p.depth.reference_length.toLocaleString()} reference residues · ${depthBadge(p.depth)} · memory ~${fmtBytes(p.estimateBytes)} (CPU) / ~${fmtBytes(p.gpuBytes)} (GPU) · ` +
       `CPU estimate ~${fmtTime(cpuSeconds)} for ${o.iterations} iterations${gpuName ? "; a GPU is usually much faster" : ""}.` +
       (warnings.length ? `<br><strong class="warn">${warnings.join(" ")}</strong>` : "") +
       `</p>`;
@@ -293,8 +300,10 @@ $("coevo-run").addEventListener("click", async () => {
     const report = coevoReport(r, r.processedFasta, coevo.structure?.name ?? null, ref);
     const summary =
       `${r.prepared.n.toLocaleString()} sequences · ${r.prepared.l} modeled columns · N<sub>eff</sub> ${r.prepared.neff.toFixed(1)} · ` +
+      `L ${r.prepared.depth.reference_length.toLocaleString()} reference residues · ${depthBadge(r.prepared.depth)} · ` +
       `${r.contactCount.toLocaleString()} scored pairs · fit ${fmtTime(r.timings.fit)} on ${r.device ?? r.backend}`;
-    showResults("Coevolution reports", summary, r.notes, report, (report as Report & { couplings: { estimatedJsonBytes(): number } }).couplings.estimatedJsonBytes());
+    const shallow = depthWarning(r.prepared.depth);
+    showResults("Coevolution reports", summary, shallow ? [shallow, ...r.notes] : r.notes, report, (report as Report & { couplings: { estimatedJsonBytes(): number } }).couplings.estimatedJsonBytes());
   } catch (error) {
     if (error instanceof CancelledError) setStatus("coevo", "Stopped. Your inputs are still loaded.", 0);
     else setStatus("coevo", (error as Error).message, 0, true);

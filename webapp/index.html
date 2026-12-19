@@ -12,18 +12,13 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="wordmark" href="./" aria-label="EvoGuide home">
-        <span class="mark" aria-hidden="true">E</span>
-        <span>EvoGuide</span>
-      </a>
       <a class="repo-link" href="https://github.com/nebiolabs/EvoGuide">Project repository <span aria-hidden="true">↗</span></a>
     </header>
 
     <main>
       <section class="hero hero-compact">
-        <p class="eyebrow"><span class="live-dot"></span> PRIVATE, IN-BROWSER ANALYSIS</p>
-        <h1>Find the signal<br>between <em>sequences.</em></h1>
-        <p class="intro">The EvoGuide coevolution and GroupSim pipelines, with the same options and interactive reports as the command-line tools. Files never leave your device.</p>
+        <h1>EvoGuide</h1>
+        <p class="intro">A graphical interface for the GREMLIN coevolution and GroupSim specificity determining position pipelines. This page runs entirely in browser with no data leaving your computer.</p>
         <p id="environment" class="env-line">Checking browser capabilities…</p>
       </section>
 
@@ -43,7 +38,7 @@
             <button id="coevo-demo" class="text-button" type="button">Load 1XPB example <span aria-hidden="true">↗</span></button>
           </div>
 
-          <label class="file-picker" data-drop="coevo-fasta">
+          <label class="file-picker" data-drop="coevo-fasta" data-tip="A protein multiple sequence alignment in FASTA format, every sequence the same aligned length. A3M/A2M files are accepted (see Lower-case letters). Characters other than the 20 standard amino acids are treated as gaps. CLI: the fasta argument.">
             <span class="file-icon" aria-hidden="true">↑</span>
             <span><strong>Choose an aligned FASTA file</strong><small>or drop it here · any size your memory allows</small></span>
             <input id="coevo-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.a2m,.a3m,.txt">
@@ -54,11 +49,11 @@
             <textarea id="coevo-paste" spellcheck="false" placeholder=">sequence_1&#10;MKT...&#10;>sequence_2&#10;MRT..."></textarea>
           </details>
           <div class="field-row">
-            <label class="field-label" for="coevo-ref">Reference sequence <small>--ref-name</small></label>
+            <label class="field-label" for="coevo-ref" data-tip="The sequence whose residue numbers label positions in the reports, and whose residue columns Filter on reference keeps. Chosen by its full FASTA header. Default: the first sequence.">Reference sequence <small>--ref-name</small></label>
             <select id="coevo-ref" disabled><option>Load an alignment first</option></select>
           </div>
           <div class="field-row">
-            <label class="field-label" for="coevo-lowercase">Lower-case letters <small>--lowercase</small></label>
+            <label class="field-label" for="coevo-lowercase" data-tip="What lower-case letters and '.' mean. Insertions: A3M/A2M style, residues inserted relative to the query; they are removed so the remaining columns line up. Residues: plain FASTA in mixed case; they are upper-cased and kept. Detect automatically decides from the file name and contents, and says below what it chose.">Lower-case letters <small>--lowercase</small></label>
             <select id="coevo-lowercase">
               <option value="auto" selected>Detect automatically</option>
               <option value="insert">Insertions (A3M/A2M) — remove them</option>
@@ -68,7 +63,7 @@
           <p id="coevo-info" class="hint">Unrecognized characters are treated as gaps.</p>
           <p id="coevo-alignment-note" class="hint" hidden></p>
 
-          <p class="field-label sub-heading">Structure (optional) <small>--structure</small></p>
+          <p class="field-label sub-heading" data-tip="An optional PDB or mmCIF file (.pdb, .ent, .cif, .mmcif). Distances between its residues are added to the reports, so predicted pairs can be compared with contacts in the structure.">Structure (optional) <small>--structure</small></p>
           <label class="file-picker compact" data-drop="coevo-structure">
             <span class="file-icon" aria-hidden="true">⬡</span>
             <span><strong>PDB or mmCIF file</strong><small>adds residue distances to the network view</small></span>
@@ -76,11 +71,11 @@
           </label>
           <p id="coevo-structure-name" class="file-name">No structure</p>
           <div class="settings-grid">
-            <label class="setting">
+            <label class="setting" data-tip="Chain ID whose residues are used for distances. Leave blank to use every chain (the CLI also accepts 'all'). Default: A.">
               <span>Chain <small>--structure-chain (blank = all chains)</small></span>
               <input id="coevo-chain" type="text" value="A" maxlength="4">
             </label>
-            <label class="setting">
+            <label class="setting" data-tip="Leave out residue pairs closer than this along the chain when computing structure distances. Counted in residues; each insertion-coded residue (such as 52A) counts as one. 0 keeps every pair.">
               <span>Structure min. separation <small>--structure-min-sep</small></span>
               <input id="coevo-structure-min-sep" type="number" min="0" step="1" value="0">
             </label>
@@ -96,25 +91,25 @@
             <span id="coevo-engine" class="runtime-badge"><span aria-hidden="true">◉</span> Rust · WebAssembly</span>
           </div>
           <div class="settings-grid">
-            <label class="setting"><span>Gap cutoff <small>--gap-cutoff · drop columns ≥ this gap fraction (≤ 0.9)</small></span>
+            <label class="setting" data-tip="Alignment columns whose gap fraction is at or above this value are dropped before the model is fitted. Lower values keep fewer, better-filled columns. At most 0.9: gappier columns give unreliable couplings. Default: 0.5."><span>Gap cutoff <small>--gap-cutoff · drop columns ≥ this gap fraction (≤ 0.9)</small></span>
               <input id="gap-cutoff" type="number" min="0.01" max="0.9" step="0.05" value="0.5"></label>
-            <label class="setting"><span>Sequence identity <small>--eff-cutoff · weighting threshold</small></span>
+            <label class="setting" data-tip="Identity threshold for sequence weighting. Each sequence is weighted 1 / (number of sequences at least this identical to it, itself included), so near-duplicates count about once. Identity is measured over the columns kept by the gap cutoff. The weights sum to Neff. Default: 0.9."><span>Sequence identity <small>--eff-cutoff · weighting threshold</small></span>
               <input id="eff-cutoff" type="number" min="0.01" max="1" step="0.05" value="0.9"></label>
-            <label class="setting"><span>Iterations <small>--opt-iter</small></span>
+            <label class="setting" data-tip="Number of Adam optimizer steps used to fit the GREMLIN model. Run time grows in proportion. Default: 100."><span>Iterations <small>--opt-iter</small></span>
               <input id="iterations" type="number" min="1" max="5000" step="1" value="100"></label>
-            <label class="setting"><span>Learning rate <small>--opt-rate · Adam</small></span>
+            <label class="setting" data-tip="Step size of the Adam optimizer used to fit the model. Default: 1.0."><span>Learning rate <small>--opt-rate · Adam</small></span>
               <input id="learning-rate" type="number" min="0.001" max="10" step="0.1" value="1"></label>
-            <label class="setting"><span>λ single-site <small>--lam-v</small></span>
+            <label class="setting" data-tip="L2 regularization strength on the single-site (1-body, V) terms. Larger values pull the per-position terms toward zero. Default: 0.01."><span>λ single-site <small>--lam-v</small></span>
               <input id="lam-v" type="number" min="0" max="10" step="0.005" value="0.01"></label>
-            <label class="setting"><span>λ pairwise <small>--lam-w</small></span>
+            <label class="setting" data-tip="L2 regularization strength on the pairwise (2-body, W) couplings. Larger values pull couplings toward zero, giving fewer strong pairs. Default: 0.01."><span>λ pairwise <small>--lam-w</small></span>
               <input id="lam-w" type="number" min="0" max="10" step="0.005" value="0.01"></label>
-            <label class="setting"><span>Minimum separation <small>--min-sep · alignment columns</small></span>
+            <label class="setting" data-tip="Leave pairs fewer than this many columns apart out of the ranked pair list. Counted in columns of the input alignment, so columns where the reference has a gap count too. 0 keeps every pair."><span>Minimum separation <small>--min-sep · alignment columns</small></span>
               <input id="min-sep" type="number" min="0" step="1" value="0"></label>
-            <label class="setting"><span>Compute on <small>auto times CPU vs GPU</small></span>
+            <label class="setting" data-tip="Where the model is fitted. CPU: WebAssembly, multithreaded where the browser allows. GPU: WebGPU. Auto times a trial on each and uses the faster. All three fit the same model. Browser only: the CLI runs on the CPU."><span>Compute on <small>auto times CPU vs GPU</small></span>
               <select id="backend" class="wide"><option value="auto">Auto</option><option value="cpu">CPU (WebAssembly)</option><option value="gpu">GPU (WebGPU)</option></select></label>
-            <label class="toggle-setting"><span><strong>Filter on reference</strong><small>--filter-on-ref · keep reference residue columns</small></span>
+            <label class="toggle-setting" data-tip="Model only columns where the reference sequence has a residue (of those that pass the gap cutoff). Turn off to also model columns where the reference has a gap; they have no reference residue number. CLI: --filter-on-ref (default) or --no-filter-on-ref."><span><strong>Filter on reference</strong><small>--filter-on-ref · only reference residue columns</small></span>
               <input id="filter-on-ref" type="checkbox" checked></label>
-            <label class="toggle-setting"><span><strong>Pairwise tables</strong><small>--generate-pairwise · adds the Pairs report</small></span>
+            <label class="toggle-setting" data-tip="Also build the Pairs report and its CSV tables: the residue combinations that occur together at each pair of columns, ranked by frequency. Off by default; adds run time and output size."><span><strong>Pairwise tables</strong><small>--generate-pairwise · adds the Pairs report</small></span>
               <input id="generate-pairwise" type="checkbox"></label>
           </div>
           <div id="coevo-preflight" class="capacity-note" hidden></div>
@@ -137,18 +132,18 @@
             </div>
             <button id="gs-demo" class="text-button" type="button">Load CBM9 example <span aria-hidden="true">↗</span></button>
           </div>
-          <label class="file-picker" data-drop="gs-fasta">
+          <label class="file-picker" data-drop="gs-fasta" data-tip="A protein multiple sequence alignment in FASTA format, every sequence the same aligned length. A3M/A2M files are accepted (see Lower-case letters). Characters other than the 20 standard amino acids are treated as gaps. CLI: the fasta argument.">
             <span class="file-icon" aria-hidden="true">↑</span>
             <span><strong>Choose an aligned FASTA file</strong><small>or drop it here</small></span>
             <input id="gs-fasta" type="file" accept=".fa,.fas,.fasta,.faa,.aln,.ali,.a2m,.a3m,.txt">
           </label>
           <p id="gs-file" class="file-name">No file selected</p>
           <div class="field-row">
-            <label class="field-label" for="gs-ref">Reference sequence <small>--ref-name</small></label>
+            <label class="field-label" for="gs-ref" data-tip="The sequence whose residue numbers fill the ref_index column of the results, and whose gaps Reference positions only removes. Chosen by its full FASTA header. Default: the first sequence.">Reference sequence <small>--ref-name</small></label>
             <select id="gs-ref" disabled><option>Load an alignment first</option></select>
           </div>
           <div class="field-row">
-            <label class="field-label" for="gs-lowercase">Lower-case letters <small>--lowercase</small></label>
+            <label class="field-label" for="gs-lowercase" data-tip="What lower-case letters and '.' mean. Insertions: A3M/A2M style, residues inserted relative to the query; they are removed so the remaining columns line up. Residues: plain FASTA in mixed case; they are upper-cased and kept. Detect automatically decides from the file name and contents, and says below what it chose.">Lower-case letters <small>--lowercase</small></label>
             <select id="gs-lowercase">
               <option value="auto" selected>Detect automatically</option>
               <option value="insert">Insertions (A3M/A2M) — remove them</option>
@@ -158,7 +153,7 @@
           <p id="gs-info" class="hint"></p>
           <p id="gs-alignment-note" class="hint" hidden></p>
 
-          <p class="field-label sub-heading">Groups <small>at least two · members are full FASTA headers</small></p>
+          <p class="field-label sub-heading" data-tip="Two or more sets of sequences to contrast, such as subfamilies with different specificities. Members are full FASTA headers. Load a table (.xlsx first sheet, .csv, .tsv or .txt) with one column per group and the group names in row 1, or type them below. Sequences in no group are not compared, but they still count toward the column gap fraction and the conservation window.">Groups <small>at least two · members are full FASTA headers</small></p>
           <label class="file-picker compact" data-drop="gs-groups-file">
             <span class="file-icon" aria-hidden="true">▦</span>
             <span><strong>Groups file</strong><small>.xlsx, .csv, .tsv or .txt · one column per group, names in row 1</small></span>
@@ -181,25 +176,25 @@
             <span class="runtime-badge"><span aria-hidden="true">◉</span> Rust · WebAssembly</span>
           </div>
           <div class="settings-grid">
-            <label class="setting"><span>Scoring method <small>scoring_method</small></span>
+            <label class="setting" data-tip="Original: the GroupSim score of Capra &amp; Singh (2008), mean within-group minus mean between-group residue similarity, scaled by the column's non-gap fraction unless gaps are scored. Modified (default): that score multiplied by the largest Jensen–Shannon divergence between any two groups, which favours columns where group compositions differ."><span>Scoring method <small>--scoring-method</small></span>
               <select id="gs-method" class="wide"><option value="mod">Modified (default)</option><option value="original">Original (Capra &amp; Singh)</option></select></label>
-            <label class="setting"><span>Similarity matrix <small>--similarity-matrix</small></span>
+            <label class="setting" data-tip="Residue similarity used by the 1D GroupSim score (both methods). Identity: a residue matches only itself. BLOSUM62: similar residues (such as I, L and V) count as partly alike, so a switch between them scores lower. 2D scoring always uses identity."><span>Similarity matrix <small>--similarity-matrix</small></span>
               <select id="gs-matrix" class="wide"><option value="default">Identity (default)</option><option value="blosum62">BLOSUM62</option></select></label>
-            <label class="setting"><span>Group gap cutoff <small>--group-gap-cutoff</small></span>
+            <label class="setting" data-tip="Skip a column when any one group has more than this fraction of gaps in it. Default: 0.5."><span>Group gap cutoff <small>--group-gap-cutoff</small></span>
               <input id="gs-group-gap" type="number" min="0" max="1" step="0.05" value="0.5"></label>
-            <label class="setting"><span>Column gap cutoff <small>--column-gap-cutoff</small></span>
+            <label class="setting" data-tip="Skip a column when the whole column (every sequence, grouped or not) has more than this fraction of gaps. Default: 0.3."><span>Column gap cutoff <small>--column-gap-cutoff</small></span>
               <input id="gs-column-gap" type="number" min="0" max="1" step="0.05" value="0.3"></label>
-            <label class="setting"><span>Conservation window <small>--cons-win-len · 0 disables</small></span>
+            <label class="setting" data-tip="Half-width of the conservation window: each score is blended with the mean conservation (Jensen–Shannon divergence) of up to this many scored columns on each side. 0 turns the window off. Default: 3."><span>Conservation window <small>--cons-win-len · 0 disables</small></span>
               <input id="gs-window" type="number" min="0" step="1" value="3"></label>
-            <label class="setting"><span>Lambda <small>--lamb · score vs window weight</small></span>
+            <label class="setting" data-tip="Weight of a column's own score in the window blend: final = λ × score + (1 − λ) × window conservation. 1 ignores the window. Default: 0.7."><span>Lambda <small>--lamb · score vs window weight</small></span>
               <input id="gs-lamb" type="number" min="0" max="1" step="0.05" value="0.7"></label>
-            <label class="toggle-setting"><span><strong>Normalize scores</strong><small>off = --no-normalize</small></span>
+            <label class="toggle-setting" data-tip="Rescale the raw 1D scores to 0–1 (min–max) before the conservation window is applied. On by default; off matches the CLI's --no-normalize."><span><strong>Normalize scores</strong><small>off = --no-normalize</small></span>
               <input id="gs-normalize" type="checkbox" checked></label>
-            <label class="toggle-setting"><span><strong>Reference positions only</strong><small>--ref-positions-only</small></span>
+            <label class="toggle-setting" data-tip="Remove results at columns where the reference sequence has a gap, in the 1D and 2D tables. Filtering happens after scoring, so the conservation window still uses those columns."><span><strong>Reference positions only</strong><small>--ref-positions-only</small></span>
               <input id="gs-ref-only" type="checkbox"></label>
-            <label class="toggle-setting"><span><strong>Skip 2D analysis</strong><small>--skip-2d · 2D output grows with columns²</small></span>
+            <label class="toggle-setting" data-tip="Skip the position-pair analysis, which scores every pair of alignment columns. Its output grows with the square of the number of columns, so skip it for long alignments."><span><strong>Skip 2D analysis</strong><small>--skip-2d · 2D output grows with columns²</small></span>
               <input id="gs-skip-2d" type="checkbox"></label>
-            <label class="toggle-setting"><span><strong>Score gaps</strong><small>include_gaps_in_scoring · not settable in the CLI</small></span>
+            <label class="toggle-setting" data-tip="Treat the gap as a 21st residue type in the 1D score, so groups that differ in where they have gaps score as divergent. Off by default. 2D scoring always ignores gaps."><span><strong>Score gaps</strong><small>--include-gaps-in-scoring</small></span>
               <input id="gs-include-gaps" type="checkbox"></label>
           </div>
           <div class="actions">
@@ -221,14 +216,14 @@
           </div>
           <div class="downloads">
             <span id="couplings-option" class="inline-check" hidden>
-              <label class="inline-check" title="Coupling scores in the downloaded single-site page (CLI --couplings). data/gremlin_couplings.npz always holds all of them.">couplings
+              <label class="inline-check" data-tip="Which coupling scores the downloaded single-site page embeds. All: every coupling z-score, compressed (grows as L², about 1.6 MB at L = 263). Strongest per residue: only the top partners of each position and residue, for long alignments. None: leave them out. data/gremlin_couplings.npz always holds the full set. CLI: --couplings full, topk or none.">couplings
                 <select id="couplings-mode">
                   <option value="full" selected>all</option>
                   <option value="topk">strongest per residue</option>
                   <option value="none">none</option>
                 </select></label>
-              <input id="couplings-topk" class="couplings-topk" type="number" min="1" step="1" value="100" aria-label="Partners kept per residue" title="Partners kept per position and residue (CLI --couplings-topk)" hidden>
-              <label class="inline-check" title="Also include data/gremlin_couplings.json (CLI --couplings-json)"><input id="couplings-json" type="checkbox"> JSON <small id="couplings-size"></small></label>
+              <input id="couplings-topk" class="couplings-topk" type="number" min="1" step="1" value="100" aria-label="Partners kept per position and residue (CLI --couplings-topk, default 100)" title="Partners kept per position and residue (CLI --couplings-topk, default 100)" hidden>
+              <label class="inline-check" data-tip="Also include data/gremlin_couplings.json, the full coupling tensor as JSON. Large: about 150 MB at L = 263; the estimate for this run is shown alongside. CLI: --couplings-json."><input id="couplings-json" type="checkbox"> JSON <small id="couplings-size"></small></label>
             </span>
             <button id="download-zip" class="download-button" type="button">Download report (.zip) <span aria-hidden="true">↓</span></button>
             <details class="file-menu">

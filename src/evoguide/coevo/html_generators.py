@@ -48,8 +48,13 @@ def generate_covariance_dashboard(
     fasta_content,
     filenames,
     output_path,
+    depth=None,
 ):
-    """Embed GREMLIN covariance data into the dashboard template."""
+    """Embed GREMLIN covariance data into the dashboard template.
+
+    ``depth`` is the ``alignment_depth()`` record (Neff/L); the page shows it in a
+    banner above the table.
+    """
 
     template = _load_template(template_path)
 
@@ -74,6 +79,7 @@ def generate_covariance_dashboard(
         },
         "csvName": Path(csv_name).name,
         "filenames": filenames,
+        "depth": depth,
     }
 
     injection = f"""
@@ -95,6 +101,8 @@ document.addEventListener('DOMContentLoaded', function preloadCovarianceDashboar
       const label = seqCount === 1 ? 'sequence' : 'sequences';
       status.textContent = `${{seqCount}} ${{label}} preloaded from ${{payload.fasta.name}}`;
     }}
+
+    if (payload.depth) renderAlignmentDepth(payload.depth);
 
     const analysisSection = document.getElementById('analysisTypeSection');
     if (analysisSection) analysisSection.style.display = '';

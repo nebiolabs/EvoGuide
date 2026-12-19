@@ -18,7 +18,13 @@ Load an aligned FASTA and, optionally, a PDB/mmCIF structure. Set the
 `evoguide-coevo` options, then run.
 
 - **Preview:** before a run, the app shows the modeled column count, Neff,
-  estimated memory and estimated CPU time.
+  the reference length L, Neff/L, estimated memory and estimated CPU time.
+- **Alignment depth (Neff/L):** shown as a colour-coded badge in the preview
+  and the results line, with a `?` that explains the number; L is the reference
+  sequence's length. A shallow alignment (Neff/L below 1) is also called out in
+  the results notes. The same banner appears on the downloaded coevolution
+  dashboard, and the figures go to `data/alignment_depth.json`. See the
+  [main README](../README.md#alignment-depth-nsubeffsubl).
 - **Compute on:**
   - **Auto** times one CPU iteration and two GPU iterations, then uses the
     faster backend.

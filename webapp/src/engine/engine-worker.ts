@@ -70,6 +70,7 @@ function prepared(job: CoevoJob, engine: string): Prepared {
     ncol: job.nColumns,
     l: job.modeledColumns,
     neff: job.neff,
+    depth: JSON.parse(job.depthJson),
     estimateBytes: job.estimateBytes(),
     estimateMacs: job.estimateMacs(),
     gpuBytes: (2 * (job.modeledColumns * (job.modeledColumns - 1)) / 2) * 1600 + job.nSequences * job.modeledColumns * 80,

@@ -31,6 +31,7 @@ from .html_generators import (
 )
 from .distances import parse_pdb_file, write_csv as write_distances_csv
 from ..fasta import LOWERCASE_POLICIES, read_alignment, write_fasta
+from .._cli import HelpFormatter
 from .._html import script_json
 
 # Columns kept at higher gap cutoffs are too gappy to give reliable coevolution scores.
@@ -158,6 +159,10 @@ def run_pipeline(args):
     contacts_csv = data_dir / "coevolution_contacts.csv"
     contacts_df.to_csv(contacts_csv, index=False)
 
+    # Neff/L, with L = reference length; shown on the coevolution dashboard.
+    depth = gremlin_mrf["depth"]
+    (data_dir / "alignment_depth.json").write_text(json.dumps(depth, indent=1), encoding="utf-8")
+
     # ---- Optional structure distance analysis ----
 
     distances_csv = None
@@ -203,6 +208,7 @@ def run_pipeline(args):
         fasta_content=fasta_text,
         filenames={"csv": contacts_csv.name, "fasta": fasta_copy.name},
         output_path=covariance_html,
+        depth=depth,
     )
 
     # ---- Common pair table (optional) ----
@@ -388,7 +394,7 @@ def run_pipeline(args):
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Generate the combined coevolution dashboard bundle (runs coevolution analysis internally)",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        formatter_class=HelpFormatter,
     )
 
     parser.add_argument("fasta", help="Input FASTA alignment file")
@@ -396,7 +402,7 @@ def build_parser():
     parser.add_argument("--structure",
                         help="Optional structure file for distance calculations (.pdb, .ent, .cif or .mmcif)")
     parser.add_argument("--structure-chain", default="A",
-                        help="Chain to use from structure file ('all' for every chain)")
+                        help="Chain ID to use from the structure file; 'all' or an empty value uses every chain")
     parser.add_argument("--structure-min-sep", type=int, default=0,
                         help="Minimum sequence separation for structure distance pairs, "
                              "counted along the chain (each insertion-coded residue adds one)")
@@ -405,15 +411,21 @@ def build_parser():
                              "insertions relative to the query (A3M/A2M), 'residue' upper-cases "
                              "them, 'auto' works it out from the file")
     parser.add_argument("--config", type=Path,
-                        help="JSON config file with analysis parameters (secure method - prevents injection)")
+                        help="JSON file of option values, keyed by option name with underscores "
+                             "(e.g. \"gap_cutoff\": 0.6); they override the command line")
     parser.add_argument("--generate-pairwise", action="store_true",
-                        help="Generate pairwise analysis dashboard and CSV files (off by default)")
+                        help="Also write the Pairs dashboard and CSV tables of the residue "
+                             "combinations that occur together at each pair of columns, ranked by "
+                             "frequency")
 
     gremlin_group = parser.add_argument_group("Coevolution Analysis Parameters")
     gremlin_group.add_argument("--gap-cutoff", type=float, default=0.5,
-                               help="Gap filtering threshold (removes columns with >= this fraction of gaps)")
+                               help="Gap filtering threshold: removes columns with >= this fraction of "
+                                    f"gaps (at most {MAX_GAP_CUTOFF})")
     gremlin_group.add_argument('--eff-cutoff', type=float, default=0.9,
-                               help="Sequence identity threshold for weighting")
+                               help="Sequence identity threshold for weighting: each sequence is weighted "
+                                    "1 / (number of sequences at least this identical to it), with "
+                                    "identity measured over the columns kept by --gap-cutoff")
     gremlin_group.add_argument("--lam-v", type=float, default=0.01,
                                help="L2 regularization strength for V (1-body terms)")
     gremlin_group.add_argument("--lam-w", type=float, default=0.01,
@@ -423,11 +435,15 @@ def build_parser():
     gremlin_group.add_argument("--opt-rate", type=float, default=1.0,
                                help="Learning rate for Adam optimizer")
     gremlin_group.add_argument("--min-sep", type=int, default=0,
-                               help="Minimum sequence separation for contact predictions")
+                               help="Leave pairs fewer than this many columns apart out of the ranked "
+                                    "pair list and the coupling scores. Counted in input alignment "
+                                    "columns, including columns where the reference has a gap")
     gremlin_group.add_argument("--ref-name", type=str, default=None,
                                help="Header of reference sequence for position mapping (default: first sequence)")
     gremlin_group.add_argument("--filter-on-ref", action=argparse.BooleanOptionalAction, default=True,
-                               help="Filter MSA to only columns where reference sequence has no gap (enabled by default; reference defaults to the first sequence)")
+                               help="Model only columns that pass --gap-cutoff and where the reference "
+                                    "(default: first sequence) has a standard residue: not a gap, and not "
+                                    "X, B, Z or another non-standard character")
 
     couplings_group = parser.add_argument_group("Single-site coupling scores")
     couplings_group.add_argument("--couplings", choices=EMBED_MODES, default="full",

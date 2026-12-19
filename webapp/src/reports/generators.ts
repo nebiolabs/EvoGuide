@@ -5,6 +5,7 @@
 // Intentional difference (docs/cli-quirks.md, R6): d3 is inlined instead of
 // loaded from a CDN. Both escape "<" in injected JSON (R7, `script_json` in
 // src/evoguide/_html.py).
+import type { AlignmentDepth } from "../engine/protocol";
 import coevoTemplate from "../../../src/evoguide/coevo/templates/coevo_template.html?raw";
 import groupsimBuilderTemplate from "../../../src/evoguide/coevo/templates/groupsim_builder_template.html?raw";
 import networkTemplate from "../../../src/evoguide/coevo/templates/network.html?raw";
@@ -70,7 +71,13 @@ function inlineD3(html: string): string {
   );
 }
 
-export function covarianceDashboard(csvText: string, fastaContent: string, filenames: { csv: string; fasta: string }): string {
+/** `depth`: the Neff/L record (`data/alignment_depth.json`), shown in a banner. */
+export function covarianceDashboard(
+  csvText: string,
+  fastaContent: string,
+  filenames: { csv: string; fasta: string },
+  depth: AlignmentDepth | null = null,
+): string {
   const info = parseFastaForReport(fastaContent);
   const payload = {
     csvText,
@@ -84,6 +91,7 @@ export function covarianceDashboard(csvText: string, fastaContent: string, filen
     },
     csvName: (filenames.csv || "contacts.csv").split("/").pop(),
     filenames,
+    depth,
   };
   const injection = `
 
@@ -104,6 +112,8 @@ document.addEventListener('DOMContentLoaded', function preloadCovarianceDashboar
       const label = seqCount === 1 ? 'sequence' : 'sequences';
       status.textContent = \`\${seqCount} \${label} preloaded from \${payload.fasta.name}\`;
     }
+
+    if (payload.depth) renderAlignmentDepth(payload.depth);
 
     const analysisSection = document.getElementById('analysisTypeSection');
     if (analysisSection) analysisSection.style.display = '';

@@ -13,8 +13,9 @@ COLUMN_GAP_CUTOFF = 0.3
 CONS_WIN_LEN = 3
 #: Weight blending the raw score against the conservation window score.
 LAMB = 0.7
-#: Rescale raw scores to [0, 1] before applying the window.
-NORMALIZE_SCORES = False
+#: Rescale raw scores to [0, 1] (min-max) before applying the window. On, as in
+#: the CLI (which turns it off with --no-normalize) and the browser engine.
+NORMALIZE_SCORES = True
 #: Treat gaps as a residue type when scoring.
 INCLUDE_GAPS_IN_SCORING = False
 #: "mod" or "original".

@@ -146,7 +146,8 @@ def score_1d(msa, groups, method=defaults.SCORING_METHOD,
         Name of the reference sequence for position mapping.
         Defaults to the first sequence.
     ref_positions_only : bool
-        If True, drop positions that are gaps in the reference sequence.
+        If True, drop result rows at columns where the reference has a gap.
+        Applied after scoring, so the conservation window still uses them.
     """
     gids_to_seqs = _group_index_map(msa, groups)
     matrix = BLOSUM62 if similarity_matrix == "blosum62" else IDENT
