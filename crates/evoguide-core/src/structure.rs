@@ -354,8 +354,11 @@ pub fn parse_structure(
         residues[k].coords.push(a.xyz);
     }
     residues.sort_by(|a, b| {
-        (a.chain.as_str(), a.resseq, a.ins_code.as_str())
-            .cmp(&(b.chain.as_str(), b.resseq, b.ins_code.as_str()))
+        (a.chain.as_str(), a.resseq, a.ins_code.as_str()).cmp(&(
+            b.chain.as_str(),
+            b.resseq,
+            b.ins_code.as_str(),
+        ))
     });
     Ok(residues)
 }
@@ -391,7 +394,10 @@ pub fn distances_csv(residues: &[Residue], min_sep: i64) -> String {
     let positions = positions.as_slice();
     let label = |r: &Residue| {
         if with_chain {
-            format!("{}:{}{}{}", r.chain, r.resname as char, r.resseq, r.ins_code)
+            format!(
+                "{}:{}{}{}",
+                r.chain, r.resname as char, r.resseq, r.ins_code
+            )
         } else {
             format!("{}{}{}", r.resname as char, r.resseq, r.ins_code)
         }

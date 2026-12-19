@@ -68,9 +68,7 @@ def _groups_from_rows(rows: list[list[str]]) -> dict[str, list[str]]:
     # Validate
     empty_groups = [name for name, members in groups.items() if not members]
     if empty_groups:
-        raise ValueError(
-            f"The following groups have no members: {', '.join(empty_groups)}"
-        )
+        raise ValueError(f"The following groups have no members: {', '.join(empty_groups)}")
 
     return groups
 
@@ -81,8 +79,7 @@ def _read_xlsx(path: Path) -> list[list[str]]:
         import openpyxl
     except ImportError:
         raise ImportError(
-            "openpyxl is required to read .xlsx files. "
-            "Install it with: pip install openpyxl"
+            "openpyxl is required to read .xlsx files. Install it with: pip install openpyxl"
         ) from None
 
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -138,8 +135,7 @@ def parse_groups_file(path: str | Path) -> dict[str, list[str]]:
         rows = _read_delimited(path, delimiter="\t")
     else:
         raise ValueError(
-            f"Unsupported file format '{suffix}'. "
-            f"Accepted formats: .xlsx, .csv, .tsv, .txt"
+            f"Unsupported file format '{suffix}'. Accepted formats: .xlsx, .csv, .tsv, .txt"
         )
 
     # Strip fully empty rows

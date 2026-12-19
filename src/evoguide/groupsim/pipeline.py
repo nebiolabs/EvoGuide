@@ -32,6 +32,7 @@ from .parse_groups_file import parse_groups_file
 @dataclass
 class AnalysisConfig:
     """Configuration for GroupSim analysis parameters"""
+
     group_gap_cutoff: float = defaults.GROUP_GAP_CUTOFF
     column_gap_cutoff: float = defaults.COLUMN_GAP_CUTOFF
     cons_win_len: int = defaults.CONS_WIN_LEN
@@ -106,7 +107,10 @@ class GroupSimPipeline:
         write_run_parameters(
             self.data_dir,
             "evoguide-groupsim",
-            inputs={"alignment": file_name(self.fasta_file), "groups_file": file_name(self.groups_file)},
+            inputs={
+                "alignment": file_name(self.fasta_file),
+                "groups_file": file_name(self.groups_file),
+            },
             parameters=self.run_parameters(),
         )
         self.msa = MSA(parsed.sequences, parsed.headers)
@@ -150,12 +154,11 @@ class GroupSimPipeline:
             ref_positions_only=self.config.ref_positions_only,
         )
 
-
         return results_df, group_names
 
     def run_2d_analysis(self, valid_positions=None):
         """Run 2D position-pair GroupSim analysis
-        
+
         Parameters
         ----------
         valid_positions : list, optional
@@ -186,13 +189,13 @@ class GroupSimPipeline:
         df_to_save = results_df.copy()
 
         # Reorder columns to put rank, jsd, score in logical order
-        desired_order = ['rank', 'msa_index', 'ref_index', 'jsd', 'score']
+        desired_order = ["rank", "msa_index", "ref_index", "jsd", "score"]
         other_cols = [c for c in df_to_save.columns if c not in desired_order]
         final_order = [c for c in desired_order if c in df_to_save.columns] + other_cols
         df_to_save = df_to_save[final_order]
 
         for col in df_to_save.columns:
-            if df_to_save[col].dtype in ['float64', 'float32']:
+            if df_to_save[col].dtype in ["float64", "float32"]:
                 df_to_save[col] = df_to_save[col].round(4)
 
         # Save CSV
@@ -202,16 +205,14 @@ class GroupSimPipeline:
         # Generate dashboard
         dashboard_path = self.output_dir / "groupsim_1d_dashboard.html"
         generate_groupsim_1d_dashboard(
-            results_df=results_df,
-            group_names=group_names,
-            output_path=dashboard_path
+            results_df=results_df, group_names=group_names, output_path=dashboard_path
         )
 
         self.pages["1d_analysis"] = dashboard_path.name
 
     def generate_2d_dashboard(self, results_df) -> None:
         """Generate 2D analysis dashboard
-        
+
         Parameters
         ----------
         results_df : pd.DataFrame
@@ -222,11 +223,11 @@ class GroupSimPipeline:
 
         # Round numeric columns
         for col in df_to_save.columns:
-            if df_to_save[col].dtype in ['float64', 'float32']:
+            if df_to_save[col].dtype in ["float64", "float32"]:
                 df_to_save[col] = df_to_save[col].round(4)
 
         # Filter out _counts columns for the downloadable CSV
-        cols_to_save = [col for col in df_to_save.columns if not col.endswith('_counts')]
+        cols_to_save = [col for col in df_to_save.columns if not col.endswith("_counts")]
         df_csv = df_to_save[cols_to_save]
 
         # Save CSV without _counts columns (for download)
@@ -244,9 +245,7 @@ class GroupSimPipeline:
         # Generate dashboard using the CSV with counts
         dashboard_path = self.output_dir / "groupsim_2d_dashboard.html"
         generate_groupsim_2d_dashboard(
-            csv_path=csv_with_counts_path,
-            fasta_content=fasta_content,
-            output_path=dashboard_path
+            csv_path=csv_with_counts_path, fasta_content=fasta_content, output_path=dashboard_path
         )
 
         self.pages["2d_analysis"] = dashboard_path.name
@@ -255,7 +254,6 @@ class GroupSimPipeline:
         """Generate navigation page linking all dashboards"""
         nav_path = self.output_dir / "navigation.html"
         generate_navigation(nav_path, self.pages, generated_by=generator())
-
 
     def run(self) -> None:
         """Execute the full pipeline"""
@@ -278,8 +276,8 @@ class GroupSimPipeline:
 def parse_sequence_list(seq_string: str) -> list[str]:
     """Parse comma or newline-separated sequence list"""
     # Handle both comma and newline separators
-    sequences = seq_string.replace('\n', ',').replace('\r', ',')
-    return [s.strip() for s in sequences.split(',') if s.strip()]
+    sequences = seq_string.replace("\n", ",").replace("\r", ",")
+    return [s.strip() for s in sequences.split(",") if s.strip()]
 
 
 _GROUP_FLAG = re.compile(r"--group(\d+)-(name|sequences)(?:=(.*))?", re.DOTALL)
@@ -364,8 +362,8 @@ example:
 def _main():
     parser = argparse.ArgumentParser(
         description="GroupSim analysis: score alignment positions that "
-                    "distinguish two or more groups of sequences, and write "
-                    "interactive HTML dashboards.",
+        "distinguish two or more groups of sequences, and write "
+        "interactive HTML dashboards.",
         epilog=GROUPS_EPILOG,
         formatter_class=HelpFormatter,
     )
@@ -376,9 +374,7 @@ def _main():
 
     # Secure config file option (recommended)
     parser.add_argument(
-        "--config",
-        type=Path,
-        help="JSON file with the groups and options (see 'groups' below)"
+        "--config", type=Path, help="JSON file with the groups and options (see 'groups' below)"
     )
 
     # Optional arguments (legacy support)
@@ -386,26 +382,26 @@ def _main():
         "--groups-file",
         type=Path,
         help="Groups table (.xlsx, .csv, .tsv or .txt): one column per group, "
-             "group names in row 1 (see 'groups' below)"
+        "group names in row 1 (see 'groups' below)",
     )
     parser.add_argument(
         "--ref-name",
         help="Header of the reference sequence, used for the ref_index column "
-             "and --ref-positions-only (default: first sequence)"
+        "and --ref-positions-only (default: first sequence)",
     )
     parser.add_argument(
         "--skip-2d",
         action="store_true",
         help="Skip the 2D position-pair analysis; its output grows with the "
-             "square of the number of columns"
+        "square of the number of columns",
     )
     parser.add_argument(
         "--lowercase",
         choices=list(LOWERCASE_POLICIES),
         default="auto",
         help="What lower-case letters and '.' mean: 'insert' removes them as insertions "
-             "relative to the query (A3M/A2M), 'residue' upper-cases them, 'auto' works "
-             "it out from the file"
+        "relative to the query (A3M/A2M), 'residue' upper-cases them, 'auto' works "
+        "it out from the file",
     )
 
     # GroupSim parameters
@@ -414,30 +410,30 @@ def _main():
         "--group-gap-cutoff",
         type=float,
         default=defaults.GROUP_GAP_CUTOFF,
-        help="Skip a column when any one group has more than this fraction of gaps"
+        help="Skip a column when any one group has more than this fraction of gaps",
     )
     gs_group.add_argument(
         "--column-gap-cutoff",
         type=float,
         default=defaults.COLUMN_GAP_CUTOFF,
         help="Skip a column when more than this fraction of all sequences, "
-             "including ones in no group, have a gap there"
+        "including ones in no group, have a gap there",
     )
     gs_group.add_argument(
         "--cons-win-len",
         type=int,
         default=defaults.CONS_WIN_LEN,
         help="Half-width of the conservation window: each score is blended "
-             "with the mean conservation of up to this many scored columns on "
-             "each side (0 disables the window)"
+        "with the mean conservation of up to this many scored columns on "
+        "each side (0 disables the window)",
     )
     gs_group.add_argument(
         "--lamb",
         type=float,
         default=defaults.LAMB,
         help="Weight of a column's own score in the window blend: "
-             "final = lamb * score + (1 - lamb) * window conservation; "
-             "1 ignores the window"
+        "final = lamb * score + (1 - lamb) * window conservation; "
+        "1 ignores the window",
     )
     gs_group.add_argument(
         "--max-position",
@@ -448,45 +444,42 @@ def _main():
         "--no-normalize",
         action="store_true",
         help="Report raw 1D and 2D scores instead of rescaling them to 0-1 "
-             "(min-max) before the conservation window"
+        "(min-max) before the conservation window",
     )
     gs_group.add_argument(
         "--ref-positions-only",
         action="store_true",
         help="Drop results at columns where the reference has a gap, in the 1D "
-             "and 2D tables. Columns are removed after scoring, so the "
-             "conservation window still uses them"
+        "and 2D tables. Columns are removed after scoring, so the "
+        "conservation window still uses them",
     )
     gs_group.add_argument(
         "--scoring-method",
         choices=["mod", "original"],
         default=defaults.SCORING_METHOD,
         help="1D scoring variant. original: Capra & Singh (2008) GroupSim, "
-             "mean within-group minus mean between-group similarity (scaled by "
-             "the column's non-gap fraction unless gaps are scored). mod: that "
-             "score times the largest Jensen-Shannon divergence between any "
-             "two groups"
+        "mean within-group minus mean between-group similarity (scaled by "
+        "the column's non-gap fraction unless gaps are scored). mod: that "
+        "score times the largest Jensen-Shannon divergence between any "
+        "two groups",
     )
     gs_group.add_argument(
         "--similarity-matrix",
         choices=["default", "blosum62"],
         default=defaults.SIMILARITY_MATRIX,
         help="Amino acid similarity matrix for 1D scoring: 'default' is identity, "
-             "'blosum62' is BLOSUM62. Used by both scoring methods; 2D scoring "
-             "always uses identity"
+        "'blosum62' is BLOSUM62. Used by both scoring methods; 2D scoring "
+        "always uses identity",
     )
     gs_group.add_argument(
         "--include-gaps-in-scoring",
         action="store_true",
-        help="Treat gaps as a residue type when scoring 1D columns"
+        help="Treat gaps as a residue type when scoring 1D columns",
     )
 
     # Output
     parser.add_argument(
-        "--outdir",
-        type=Path,
-        default=Path("groupsim_output"),
-        help="Output directory for results"
+        "--outdir", type=Path, default=Path("groupsim_output"), help="Output directory for results"
     )
 
     # The --groupN-* flags have numbered names argparse cannot declare: take
@@ -497,37 +490,40 @@ def _main():
         parser.error("; ".join(problems))
 
     if args.config and flag_groups:
-        parser.error("--groupN-name/--groupN-sequences cannot be combined with --config; "
-                     "put \"groups\" or \"groups_file\" in the config file instead")
+        parser.error(
+            "--groupN-name/--groupN-sequences cannot be combined with --config; "
+            'put "groups" or "groups_file" in the config file instead'
+        )
     if args.config and args.groups_file:
-        parser.error("--groups-file cannot be combined with --config; "
-                     "put \"groups_file\" in the config file instead")
+        parser.error(
+            "--groups-file cannot be combined with --config; "
+            'put "groups_file" in the config file instead'
+        )
 
     if args.config:
-
         with open(args.config) as f:
             config_data = config_options(json.load(f))
 
         # Extract all parameters from JSON
-        groups_file = config_data.get('groups_file')
+        groups_file = config_data.get("groups_file")
         if groups_file:
             groups_file = Path(groups_file)
             groups = parse_groups_file(groups_file)
         else:
-            groups = config_data.get('groups', {})
-        ref_name = config_data.get('ref_name')
-        skip_2d = config_data.get('skip_2d', False)
-        group_gap_cutoff = config_data.get('group_gap_cutoff', defaults.GROUP_GAP_CUTOFF)
-        column_gap_cutoff = config_data.get('column_gap_cutoff', defaults.COLUMN_GAP_CUTOFF)
-        cons_win_len = config_data.get('cons_win_len', defaults.CONS_WIN_LEN)
-        lamb = config_data.get('lamb', defaults.LAMB)
-        max_position = config_data.get('max_position')
-        include_gaps_in_scoring = bool(config_data.get('include_gaps_in_scoring', False))
-        normalize_scores = not config_data.get('no_normalize', False)
-        ref_positions_only = config_data.get('ref_positions_only', False)
-        lowercase = config_data.get('lowercase', 'auto')
-        scoring_method = config_data.get('scoring_method', defaults.SCORING_METHOD)
-        similarity_matrix = config_data.get('similarity_matrix', defaults.SIMILARITY_MATRIX)
+            groups = config_data.get("groups", {})
+        ref_name = config_data.get("ref_name")
+        skip_2d = config_data.get("skip_2d", False)
+        group_gap_cutoff = config_data.get("group_gap_cutoff", defaults.GROUP_GAP_CUTOFF)
+        column_gap_cutoff = config_data.get("column_gap_cutoff", defaults.COLUMN_GAP_CUTOFF)
+        cons_win_len = config_data.get("cons_win_len", defaults.CONS_WIN_LEN)
+        lamb = config_data.get("lamb", defaults.LAMB)
+        max_position = config_data.get("max_position")
+        include_gaps_in_scoring = bool(config_data.get("include_gaps_in_scoring", False))
+        normalize_scores = not config_data.get("no_normalize", False)
+        ref_positions_only = config_data.get("ref_positions_only", False)
+        lowercase = config_data.get("lowercase", "auto")
+        scoring_method = config_data.get("scoring_method", defaults.SCORING_METHOD)
+        similarity_matrix = config_data.get("similarity_matrix", defaults.SIMILARITY_MATRIX)
 
     else:
         # Groups from --groups-file, or from --groupN-name/--groupN-sequences
@@ -535,7 +531,9 @@ def _main():
         groups_file = args.groups_file
         if args.groups_file:
             if groups:
-                parser.error("--groups-file cannot be combined with --groupN-name/--groupN-sequences")
+                parser.error(
+                    "--groups-file cannot be combined with --groupN-name/--groupN-sequences"
+                )
             groups = parse_groups_file(args.groups_file)
 
         # Use command line arguments
@@ -557,11 +555,16 @@ def _main():
         parser.error("At least two groups are required")
 
     if max_position is not None:
-        print("Warning: --max-position / max_position is deprecated and has no effect.", file=sys.stderr)
+        print(
+            "Warning: --max-position / max_position is deprecated and has no effect.",
+            file=sys.stderr,
+        )
     if scoring_method not in ("mod", "original"):
         parser.error(f"scoring_method must be 'mod' or 'original', not {scoring_method!r}")
     if similarity_matrix not in ("default", "blosum62"):
-        parser.error(f"similarity_matrix must be 'default' or 'blosum62', not {similarity_matrix!r}")
+        parser.error(
+            f"similarity_matrix must be 'default' or 'blosum62', not {similarity_matrix!r}"
+        )
     if lowercase not in LOWERCASE_POLICIES:
         parser.error(f"lowercase must be one of {', '.join(LOWERCASE_POLICIES)}, not {lowercase!r}")
 

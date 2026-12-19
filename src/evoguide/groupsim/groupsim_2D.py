@@ -8,7 +8,7 @@ on amino-acid pairs: two pairs (a1, a2) and (b1, b2) match iff a1==b1
 and a2==b2.  The conservation window operates on each column dimension
 independently and the two windowed conservation values are averaged.
 Typically will not provide anything not found in the single position
-dashboard and will cloud interesting pairs with noise. 
+dashboard and will cloud interesting pairs with noise.
 
 Only  seems useful with very large groups (1000+ sequences per group)
 
@@ -35,8 +35,27 @@ from collections.abc import Sequence
 from . import defaults
 
 AMINO_ACIDS: list[str] = [
-    "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
-    "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V", "-",
+    "A",
+    "R",
+    "N",
+    "D",
+    "C",
+    "Q",
+    "E",
+    "G",
+    "H",
+    "I",
+    "L",
+    "K",
+    "M",
+    "F",
+    "P",
+    "S",
+    "T",
+    "W",
+    "Y",
+    "V",
+    "-",
 ]
 
 AMINO_ACIDS_NOGAP: list[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
@@ -88,7 +107,7 @@ def _norm_01(score_list):
     return out
 
 
-def _freq_count(col, symbols, pc = 0.000001):
+def _freq_count(col, symbols, pc=0.000001):
     if pc != 0:
         freq_counts = [pc] * len(symbols)
     else:
@@ -103,15 +122,33 @@ def _freq_count(col, symbols, pc = 0.000001):
     return [x / total for x in freq_counts]
 
 
-def _js_divergence(col1, col2 = ""):
+def _js_divergence(col1, col2=""):
     fc1 = _freq_count(col1, AMINO_ACIDS_NOGAP, 0.001)
     if col2:
         fc2 = _freq_count(col2, AMINO_ACIDS_NOGAP, 0.001)
     else:
         # BLOSUM62 background
         fc2 = [
-            0.074, 0.052, 0.045, 0.054, 0.025, 0.034, 0.054, 0.074, 0.026, 0.068,
-            0.099, 0.058, 0.025, 0.047, 0.039, 0.057, 0.051, 0.013, 0.032, 0.073,
+            0.074,
+            0.052,
+            0.045,
+            0.054,
+            0.025,
+            0.034,
+            0.054,
+            0.074,
+            0.026,
+            0.068,
+            0.099,
+            0.058,
+            0.025,
+            0.047,
+            0.039,
+            0.057,
+            0.051,
+            0.013,
+            0.032,
+            0.073,
         ]
     if len(fc1) != len(fc2):
         return -1.0
@@ -288,8 +325,7 @@ def groupsim_2d_scores(
             # Build groups as lists of (aa1, aa2) tuples
             groups = []
             for gid in gids_to_seqs_norm:
-                groups.append([(columns[c1][s], columns[c2][s])
-                               for s in gids_to_seqs_norm[gid]])
+                groups.append([(columns[c1][s], columns[c2][s]) for s in gids_to_seqs_norm[gid]])
 
             scores[(c1, c2)] = _pair_sum_pairs(groups)
 

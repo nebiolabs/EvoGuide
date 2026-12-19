@@ -49,6 +49,10 @@ def config_options(data):
 
     A ``run_parameters.json`` record is accepted too: its ``parameters`` are used.
     """
-    if isinstance(data, dict) and "evoguide_version" in data and isinstance(data.get("parameters"), dict):
+    if (
+        isinstance(data, dict)
+        and "evoguide_version" in data
+        and isinstance(data.get("parameters"), dict)
+    ):
         return data["parameters"]
     return data

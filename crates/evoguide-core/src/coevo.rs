@@ -106,7 +106,11 @@ impl AlignmentDepth {
         Self {
             neff: msa.neff,
             reference_length,
-            neff_per_l: if reference_length > 0 { msa.neff / reference_length as f64 } else { 0.0 },
+            neff_per_l: if reference_length > 0 {
+                msa.neff / reference_length as f64
+            } else {
+                0.0
+            },
             reference: aln.headers[reference].clone(),
             n_sequences: msa.n,
             modeled_columns: msa.l,
@@ -426,7 +430,10 @@ mod tests {
     /// L is the reference's residue count, whatever the column filters keep.
     #[test]
     fn depth_uses_reference_length() {
-        let aln = crate::fasta::parse_fasta(b">ref\nAC-DEF--\n>a\nACADEFGH\n>b\nAC-DEYGH\n>c\nWWWWWWWW\n").unwrap();
+        let aln = crate::fasta::parse_fasta(
+            b">ref\nAC-DEF--\n>a\nACADEFGH\n>b\nAC-DEYGH\n>c\nWWWWWWWW\n",
+        )
+        .unwrap();
         let opts = CoevoOptions::default();
         let (reference, msa) = prepare(&aln, &opts).unwrap();
         let depth = AlignmentDepth::new(&aln, reference, &msa, &opts.filter);

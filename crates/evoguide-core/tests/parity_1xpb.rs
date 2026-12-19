@@ -118,8 +118,16 @@ fn depth_matches_cli_on_1xpb() {
     assert_eq!(depth.modeled_columns, 263);
     assert_eq!(depth.n_sequences, 498);
     // The CLI sums float64 weights, this crate sums f32 weights into f64: ~2e-9 apart.
-    assert!((depth.neff - 1.100_766_322_792_806_4).abs() < 1e-6, "neff {}", depth.neff);
-    assert!((depth.neff_per_l - 0.004_185).abs() < 1e-6, "neff/L {}", depth.neff_per_l);
+    assert!(
+        (depth.neff - 1.100_766_322_792_806_4).abs() < 1e-6,
+        "neff {}",
+        depth.neff
+    );
+    assert!(
+        (depth.neff_per_l - 0.004_185).abs() < 1e-6,
+        "neff/L {}",
+        depth.neff_per_l
+    );
     assert_eq!(depth.level(), "low");
 
     let json = depth.to_json();

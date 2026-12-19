@@ -100,9 +100,7 @@ class PipelineOutputs:
         self.groupsim_builder_html = groupsim_builder_html
 
 
-
 # Pipeline
-
 
 
 def validate_args(args):
@@ -114,7 +112,9 @@ def validate_args(args):
             f"Please set gap_cutoff to {MAX_GAP_CUTOFF} or lower."
         )
     if args.couplings not in EMBED_MODES:
-        raise ValueError(f"couplings must be one of {', '.join(EMBED_MODES)}, not {args.couplings!r}.")
+        raise ValueError(
+            f"couplings must be one of {', '.join(EMBED_MODES)}, not {args.couplings!r}."
+        )
     if args.couplings_topk < 1:
         raise ValueError(f"couplings_topk must be at least 1, not {args.couplings_topk}.")
 
@@ -206,9 +206,13 @@ def run_pipeline(args):
     if args.structure:
         structure_path = Path(args.structure).resolve()
         if not structure_path.exists():
-            print(f"\nWarning: Structure file not found: {structure_path}. Skipping distance analysis.")
+            print(
+                f"\nWarning: Structure file not found: {structure_path}. Skipping distance analysis."
+            )
         else:
-            print(f"Computing pairwise residue distances from structure file ({structure_path.suffix})")
+            print(
+                f"Computing pairwise residue distances from structure file ({structure_path.suffix})"
+            )
             try:
                 chains = structure_chains(args.structure_chain)
                 residues = parse_pdb_file(str(structure_path), chains=chains)
@@ -219,9 +223,7 @@ def run_pipeline(args):
                             f"Please check the chain ID."
                         )
                     else:
-                        raise ValueError(
-                            "No standard amino acid residues found in structure file."
-                        )
+                        raise ValueError("No standard amino acid residues found in structure file.")
                 distances_csv = data_dir / "structure_distances.csv"
                 write_distances_csv(residues, distances_csv, min_sep=args.structure_min_sep)
             except ValueError:
@@ -327,7 +329,9 @@ def run_pipeline(args):
         if args.couplings == "full":
             couplings_payload = script_json(couplings.pack_full(), separators=(",", ":"))
         elif args.couplings == "topk":
-            couplings_payload = script_json(couplings.pack_topk(args.couplings_topk), separators=(",", ":"))
+            couplings_payload = script_json(
+                couplings.pack_topk(args.couplings_topk), separators=(",", ":")
+            )
         if couplings_payload is not None:
             print(
                 f"Single-site couplings: {args.couplings}"
@@ -340,7 +344,9 @@ def run_pipeline(args):
         # Re-raise validation errors (e.g., bad reference name) to fail the pipeline
         raise
     except Exception as e:
-        print(f"Warning: GREMLIN coupling extraction failed ({e}). Single-site dashboard will run without coupling scores.")
+        print(
+            f"Warning: GREMLIN coupling extraction failed ({e}). Single-site dashboard will run without coupling scores."
+        )
 
     # ---- Single-site dashboard ----
 
@@ -436,66 +442,123 @@ def build_parser():
     add_version_argument(parser)
 
     parser.add_argument("fasta", help="Input FASTA alignment file")
-    parser.add_argument("--outdir", help="Output directory (default: report, in the current directory)")
-    parser.add_argument("--structure",
-                        help="Optional structure file for distance calculations (.pdb, .ent, .cif or .mmcif)")
-    parser.add_argument("--structure-chain", default="A",
-                        help="Chain ID to use from the structure file; 'all' or an empty value uses every chain")
-    parser.add_argument("--structure-min-sep", type=int, default=0,
-                        help="Minimum sequence separation for structure distance pairs, "
-                             "counted along the chain (each insertion-coded residue adds one)")
-    parser.add_argument("--lowercase", choices=list(LOWERCASE_POLICIES), default="auto",
-                        help="What lower-case letters and '.' mean: 'insert' removes them as "
-                             "insertions relative to the query (A3M/A2M), 'residue' upper-cases "
-                             "them, 'auto' works it out from the file")
-    parser.add_argument("--config", type=Path,
-                        help="JSON file of option values, keyed by option name with underscores "
-                             "(e.g. \"gap_cutoff\": 0.6); they override the command line. A "
-                             "data/run_parameters.json from an earlier run works too")
-    parser.add_argument("--generate-pairwise", action="store_true",
-                        help="Also write the Pairs dashboard and CSV tables of the residue "
-                             "combinations that occur together at each pair of columns, ranked by "
-                             "frequency")
+    parser.add_argument(
+        "--outdir", help="Output directory (default: report, in the current directory)"
+    )
+    parser.add_argument(
+        "--structure",
+        help="Optional structure file for distance calculations (.pdb, .ent, .cif or .mmcif)",
+    )
+    parser.add_argument(
+        "--structure-chain",
+        default="A",
+        help="Chain ID to use from the structure file; 'all' or an empty value uses every chain",
+    )
+    parser.add_argument(
+        "--structure-min-sep",
+        type=int,
+        default=0,
+        help="Minimum sequence separation for structure distance pairs, "
+        "counted along the chain (each insertion-coded residue adds one)",
+    )
+    parser.add_argument(
+        "--lowercase",
+        choices=list(LOWERCASE_POLICIES),
+        default="auto",
+        help="What lower-case letters and '.' mean: 'insert' removes them as "
+        "insertions relative to the query (A3M/A2M), 'residue' upper-cases "
+        "them, 'auto' works it out from the file",
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        help="JSON file of option values, keyed by option name with underscores "
+        '(e.g. "gap_cutoff": 0.6); they override the command line. A '
+        "data/run_parameters.json from an earlier run works too",
+    )
+    parser.add_argument(
+        "--generate-pairwise",
+        action="store_true",
+        help="Also write the Pairs dashboard and CSV tables of the residue "
+        "combinations that occur together at each pair of columns, ranked by "
+        "frequency",
+    )
 
     gremlin_group = parser.add_argument_group("Coevolution Analysis Parameters")
-    gremlin_group.add_argument("--gap-cutoff", type=float, default=0.5,
-                               help="Gap filtering threshold: removes columns with >= this fraction of "
-                                    f"gaps (at most {MAX_GAP_CUTOFF})")
-    gremlin_group.add_argument('--eff-cutoff', type=float, default=0.9,
-                               help="Sequence identity threshold for weighting: each sequence is weighted "
-                                    "1 / (number of sequences at least this identical to it), with "
-                                    "identity measured over the columns kept by --gap-cutoff")
-    gremlin_group.add_argument("--lam-v", type=float, default=0.01,
-                               help="L2 regularization strength for V (1-body terms)")
-    gremlin_group.add_argument("--lam-w", type=float, default=0.01,
-                               help="L2 regularization strength for W (2-body terms)")
-    gremlin_group.add_argument("--opt-iter", type=int, default=100,
-                               help="Number of optimization iterations")
-    gremlin_group.add_argument("--opt-rate", type=float, default=1.0,
-                               help="Learning rate for Adam optimizer")
-    gremlin_group.add_argument("--min-sep", type=int, default=0,
-                               help="Leave pairs fewer than this many columns apart out of the ranked "
-                                    "pair list and the coupling scores. Counted in input alignment "
-                                    "columns, including columns where the reference has a gap")
-    gremlin_group.add_argument("--ref-name", type=str, default=None,
-                               help="Header of reference sequence for position mapping (default: first sequence)")
-    gremlin_group.add_argument("--filter-on-ref", action=argparse.BooleanOptionalAction, default=True,
-                               help="Model only columns that pass --gap-cutoff and where the reference "
-                                    "(default: first sequence) has a standard residue: not a gap, and not "
-                                    "X, B, Z or another non-standard character")
+    gremlin_group.add_argument(
+        "--gap-cutoff",
+        type=float,
+        default=0.5,
+        help="Gap filtering threshold: removes columns with >= this fraction of "
+        f"gaps (at most {MAX_GAP_CUTOFF})",
+    )
+    gremlin_group.add_argument(
+        "--eff-cutoff",
+        type=float,
+        default=0.9,
+        help="Sequence identity threshold for weighting: each sequence is weighted "
+        "1 / (number of sequences at least this identical to it), with "
+        "identity measured over the columns kept by --gap-cutoff",
+    )
+    gremlin_group.add_argument(
+        "--lam-v", type=float, default=0.01, help="L2 regularization strength for V (1-body terms)"
+    )
+    gremlin_group.add_argument(
+        "--lam-w", type=float, default=0.01, help="L2 regularization strength for W (2-body terms)"
+    )
+    gremlin_group.add_argument(
+        "--opt-iter", type=int, default=100, help="Number of optimization iterations"
+    )
+    gremlin_group.add_argument(
+        "--opt-rate", type=float, default=1.0, help="Learning rate for Adam optimizer"
+    )
+    gremlin_group.add_argument(
+        "--min-sep",
+        type=int,
+        default=0,
+        help="Leave pairs fewer than this many columns apart out of the ranked "
+        "pair list and the coupling scores. Counted in input alignment "
+        "columns, including columns where the reference has a gap",
+    )
+    gremlin_group.add_argument(
+        "--ref-name",
+        type=str,
+        default=None,
+        help="Header of reference sequence for position mapping (default: first sequence)",
+    )
+    gremlin_group.add_argument(
+        "--filter-on-ref",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Model only columns that pass --gap-cutoff and where the reference "
+        "(default: first sequence) has a standard residue: not a gap, and not "
+        "X, B, Z or another non-standard character",
+    )
 
     couplings_group = parser.add_argument_group("Single-site coupling scores")
-    couplings_group.add_argument("--couplings", choices=EMBED_MODES, default="full",
-                                 help="What the single-site page embeds: every coupling z-score ('full', "
-                                      "compressed: about 1.6 MB at L = 263, growing as L²), only the "
-                                      "--couplings-topk strongest partners of each residue ('topk', for "
-                                      "long alignments), or none. data/gremlin_couplings.npz always "
-                                      "holds the full set")
-    couplings_group.add_argument("--couplings-topk", type=int, default=DEFAULT_TOPK, metavar="K",
-                                 help="Partners kept per position and residue with --couplings topk")
-    couplings_group.add_argument("--couplings-json", action="store_true",
-                                 help="Also write data/gremlin_couplings.json, the full tensor as JSON "
-                                      "(large: about 150 MB at L = 263)")
+    couplings_group.add_argument(
+        "--couplings",
+        choices=EMBED_MODES,
+        default="full",
+        help="What the single-site page embeds: every coupling z-score ('full', "
+        "compressed: about 1.6 MB at L = 263, growing as L²), only the "
+        "--couplings-topk strongest partners of each residue ('topk', for "
+        "long alignments), or none. data/gremlin_couplings.npz always "
+        "holds the full set",
+    )
+    couplings_group.add_argument(
+        "--couplings-topk",
+        type=int,
+        default=DEFAULT_TOPK,
+        metavar="K",
+        help="Partners kept per position and residue with --couplings topk",
+    )
+    couplings_group.add_argument(
+        "--couplings-json",
+        action="store_true",
+        help="Also write data/gremlin_couplings.json, the full tensor as JSON "
+        "(large: about 150 MB at L = 263)",
+    )
 
     return parser
 

@@ -9,10 +9,26 @@ import biotite.structure.io.pdbx as pdbx
 
 # Three-letter to one-letter mapping for standard amino acids
 THREE_TO_ONE = {
-    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
-    "GLU": "E", "GLN": "Q", "GLY": "G", "HIS": "H", "ILE": "I",
-    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
-    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
+    "ALA": "A",
+    "ARG": "R",
+    "ASN": "N",
+    "ASP": "D",
+    "CYS": "C",
+    "GLU": "E",
+    "GLN": "Q",
+    "GLY": "G",
+    "HIS": "H",
+    "ILE": "I",
+    "LEU": "L",
+    "LYS": "K",
+    "MET": "M",
+    "PHE": "F",
+    "PRO": "P",
+    "SER": "S",
+    "THR": "T",
+    "TRP": "W",
+    "TYR": "Y",
+    "VAL": "V",
 }
 ALLOWED_ONE = set(THREE_TO_ONE.values())
 
@@ -41,8 +57,7 @@ def parse_pdb_file(pdb_path, chains=None):
         structure = pdb_file.get_structure(model=1)
     else:
         raise ValueError(
-            f"Unsupported structure format: {pdb_path.name}. "
-            "Use a .pdb, .ent, .cif or .mmcif file."
+            f"Unsupported structure format: {pdb_path.name}. Use a .pdb, .ent, .cif or .mmcif file."
         )
 
     # Remove solvent, hetero atoms, and hydrogens
@@ -158,11 +173,16 @@ def main():
     )
     parser.add_argument("pdb", help="Input structure file (.pdb, .ent, .cif or .mmcif)")
     parser.add_argument("-o", "--output", help="Output CSV file")
-    parser.add_argument("--min_sep", type=int, default=0,
-                        help="Minimum sequence separation to include pairs, counted along the "
-                             "chain (each insertion-coded residue adds one; default: 0)")
-    parser.add_argument("--chains",
-                        help="Comma-separated list of chain IDs to include (default: all chains)")
+    parser.add_argument(
+        "--min_sep",
+        type=int,
+        default=0,
+        help="Minimum sequence separation to include pairs, counted along the "
+        "chain (each insertion-coded residue adds one; default: 0)",
+    )
+    parser.add_argument(
+        "--chains", help="Comma-separated list of chain IDs to include (default: all chains)"
+    )
     args = parser.parse_args()
 
     pdb_path = Path(args.pdb)
@@ -179,8 +199,10 @@ def main():
     if not residues:
         raise SystemExit("No standard amino acid residues found.")
 
-    out_path = Path(args.output) if args.output else pdb_path.with_name(
-        f"{pdb_path.stem}_pdb_distances.csv"
+    out_path = (
+        Path(args.output)
+        if args.output
+        else pdb_path.with_name(f"{pdb_path.stem}_pdb_distances.csv")
     )
     write_csv(residues, out_path, args.min_sep)
 

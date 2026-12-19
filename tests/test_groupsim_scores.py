@@ -15,7 +15,9 @@ CASES = json.loads((GROUPSIM / "cases.json").read_text())
 
 def table_csv(df, order=()):
     """CSV text as the pipeline writes it: given columns first, floats to 4 places."""
-    df = df[[c for c in order if c in df.columns] + [c for c in df.columns if c not in order]].copy()
+    df = df[
+        [c for c in order if c in df.columns] + [c for c in df.columns if c not in order]
+    ].copy()
     for col in df.columns:
         if df[col].dtype in ["float64", "float32"]:
             df[col] = df[col].round(4)

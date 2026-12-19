@@ -99,7 +99,7 @@ class Couplings:
         parts = []
         for x in range(len(self)):
             # (20, L, 20) -> pairs (x, y > x), each as [a][b]
-            block = self.milli(x)[:, x + 1:, :].transpose(1, 0, 2)
+            block = self.milli(x)[:, x + 1 :, :].transpose(1, 0, 2)
             parts.append(packer.compress(np.ascontiguousarray(block).astype("<i4").tobytes()))
         parts.append(packer.flush())
         return self._payload("full", b"".join(parts))
@@ -228,7 +228,7 @@ def compute_couplings(mrf, ref_seq, min_sep=1):
     count = int(scored.sum()) * ncat * ncat
     if count > 0:
         mean_w = float(block_sum[scored].sum()) / count
-        std_w = float(np.sqrt(max(0.0, float(block_sq[scored].sum()) / count - mean_w ** 2)))
+        std_w = float(np.sqrt(max(0.0, float(block_sq[scored].sum()) / count - mean_w**2)))
     else:
         mean_w, std_w = 0.0, 0.0
 

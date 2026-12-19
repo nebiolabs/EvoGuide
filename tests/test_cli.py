@@ -43,14 +43,30 @@ def test_groupsim_help(monkeypatch, capsys):
 
 
 def test_groupsim_unknown_option_is_an_error(monkeypatch, capsys):
-    code = run(monkeypatch, "evoguide-groupsim", groupsim.main, CBM9, "--groups-file", CBM9_GROUPS, "--no-such-option")
+    code = run(
+        monkeypatch,
+        "evoguide-groupsim",
+        groupsim.main,
+        CBM9,
+        "--groups-file",
+        CBM9_GROUPS,
+        "--no-such-option",
+    )
     assert code == 2
     assert "--no-such-option" in capsys.readouterr().err
 
 
 def test_groupsim_missing_input_is_reported_without_traceback(monkeypatch, capsys, tmp_path):
-    code = run(monkeypatch, "evoguide-groupsim", groupsim.main, tmp_path / "missing.fasta",
-               "--groups-file", CBM9_GROUPS, "--outdir", tmp_path / "out")
+    code = run(
+        monkeypatch,
+        "evoguide-groupsim",
+        groupsim.main,
+        tmp_path / "missing.fasta",
+        "--groups-file",
+        CBM9_GROUPS,
+        "--outdir",
+        tmp_path / "out",
+    )
     assert code == 1
     err = capsys.readouterr().err
     assert err.startswith("ERROR: FASTA file not found") and "Traceback" not in err
@@ -81,8 +97,23 @@ def test_groupsim_reproduces_the_example_report(monkeypatch, tmp_path):
 
 def test_groupsim_run_parameters_work_as_config(monkeypatch, tmp_path):
     first = tmp_path / "first"
-    assert run(monkeypatch, "evoguide-groupsim", groupsim.main, CBM9, "--groups-file", CBM9_GROUPS,
-               "--skip-2d", "--cons-win-len", "2", "--no-normalize", "--outdir", first) == 0
+    assert (
+        run(
+            monkeypatch,
+            "evoguide-groupsim",
+            groupsim.main,
+            CBM9,
+            "--groups-file",
+            CBM9_GROUPS,
+            "--skip-2d",
+            "--cons-win-len",
+            "2",
+            "--no-normalize",
+            "--outdir",
+            first,
+        )
+        == 0
+    )
     record = json.loads((first / "data" / "run_parameters.json").read_text())
     assert record["tool"] == "evoguide-groupsim"
     assert record["evoguide_version"] == evoguide.__version__
@@ -95,8 +126,24 @@ def test_groupsim_run_parameters_work_as_config(monkeypatch, tmp_path):
     params_only.write_text(json.dumps(record["parameters"]))
     for k, config in enumerate([first / "data" / "run_parameters.json", params_only]):
         again = tmp_path / f"again{k}"
-        assert run(monkeypatch, "evoguide-groupsim", groupsim.main, CBM9, "--config", config, "--outdir", again) == 0
-        for name in ["data/groupsim_1d_scores.csv", "groupsim_1d_dashboard.html", "navigation.html"]:
+        assert (
+            run(
+                monkeypatch,
+                "evoguide-groupsim",
+                groupsim.main,
+                CBM9,
+                "--config",
+                config,
+                "--outdir",
+                again,
+            )
+            == 0
+        )
+        for name in [
+            "data/groupsim_1d_scores.csv",
+            "groupsim_1d_dashboard.html",
+            "navigation.html",
+        ]:
             assert (again / name).read_bytes() == (first / name).read_bytes(), name
         rerun = json.loads((again / "data" / "run_parameters.json").read_text())
         assert rerun["parameters"] == record["parameters"]
@@ -123,7 +170,16 @@ def test_coevo_unknown_option_is_an_error(monkeypatch, coevo, tmp_path):
 
 
 def test_coevo_invalid_value_is_reported(monkeypatch, capsys, coevo, tmp_path):
-    code = run(monkeypatch, "evoguide-coevo", coevo.main, CBM9, "--gap-cutoff", "0.95", "--outdir", tmp_path)
+    code = run(
+        monkeypatch,
+        "evoguide-coevo",
+        coevo.main,
+        CBM9,
+        "--gap-cutoff",
+        "0.95",
+        "--outdir",
+        tmp_path,
+    )
     assert code == 1
     assert "exceeds the maximum" in capsys.readouterr().err
 
@@ -150,14 +206,18 @@ def test_coevo_small_run(monkeypatch, coevo, fixtures, tmp_path):
         "data/pairs_pairs_fully_filtered.csv",
     }  # fmt: skip
     assert expected <= set(files(out))
-    assert f"EvoGuide {evoguide.__version__} (command line)" in (out / "navigation.html").read_text()
+    assert (
+        f"EvoGuide {evoguide.__version__} (command line)" in (out / "navigation.html").read_text()
+    )
 
     record = json.loads((out / "data" / "run_parameters.json").read_text())
     assert record["tool"] == "evoguide-coevo"
     assert record["inputs"] == {"alignment": "input.fasta", "structure": "mini.pdb"}
     params = record["parameters"]
     assert list(params) == list(coevo.CONFIG_OPTIONS)
-    assert params["opt_iter"] == 5 and params["couplings"] == "topk" and params["couplings_topk"] == 10
+    assert (
+        params["opt_iter"] == 5 and params["couplings"] == "topk" and params["couplings_topk"] == 10
+    )
     assert params["generate_pairwise"] is True and params["structure_chain"] == "A"
 
     # The record is a valid --config file and sets every option.

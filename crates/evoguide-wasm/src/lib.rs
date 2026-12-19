@@ -46,8 +46,7 @@ impl CoevoJob {
             Some(ref name) => Lowercase::from_name(name).map_err(js_err)?,
             None => Lowercase::Auto,
         };
-        let (aln, report) =
-            parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
+        let (aln, report) = parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
         Ok(CoevoJob {
             aln,
             opts: CoevoOptions::default(),
@@ -349,7 +348,8 @@ impl CoevoJob {
         reference: Option<String>,
         filter_on_ref: bool,
     ) -> Result<Vec<String>, JsError> {
-        let reference = coevo::resolve_reference(&self.aln, reference.as_deref()).map_err(js_err)?;
+        let reference =
+            coevo::resolve_reference(&self.aln, reference.as_deref()).map_err(js_err)?;
         let t = pair_tables(&self.aln, gap_cutoff, reference, filter_on_ref);
         Ok(vec![
             t.to_csv(PairTable::AllNonref),
@@ -500,8 +500,7 @@ impl GroupSimJob {
             Some(ref name) => Lowercase::from_name(name).map_err(js_err)?,
             None => Lowercase::Auto,
         };
-        let (aln, report) =
-            parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
+        let (aln, report) = parse_alignment(fasta, policy, file_name.as_deref()).map_err(js_err)?;
         Ok(GroupSimJob {
             msa: GsMsa::new(&aln),
             groups: Vec::new(),

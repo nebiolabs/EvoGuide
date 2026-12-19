@@ -6,7 +6,7 @@ GroupSim Modified (based on Capra & Singh 2008)
  - Multi-group modified JSD weighting for >2 groups
  - Configurable similarity matrix (IDENT or BLOSUM62)
 
- Change log: 
+ Change log:
  09/11/09 - fixed alignment parser bug that required new line at end
             of alignment
  06/13/08 - changed format for group_id specificication to
@@ -14,7 +14,7 @@ GroupSim Modified (based on Capra & Singh 2008)
  05/13/08 - created
 
 
- This program supports the paper: 
+ This program supports the paper:
  Capra JA and Singh M. (2008) Characterization and Prediction of
  Residues Determining Protein Functional Specificity. Bioinformatics,
  24(13): 1473-1480, 2008.
@@ -48,8 +48,27 @@ from collections.abc import Sequence
 from . import defaults
 
 AMINO_ACIDS: list[str] = [
-    "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
-    "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V", "-",
+    "A",
+    "R",
+    "N",
+    "D",
+    "C",
+    "Q",
+    "E",
+    "G",
+    "H",
+    "I",
+    "L",
+    "K",
+    "M",
+    "F",
+    "P",
+    "S",
+    "T",
+    "W",
+    "Y",
+    "V",
+    "-",
 ]
 
 AMINO_ACIDS_NOGAP: list[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
@@ -58,32 +77,34 @@ AMINO_ACIDS_NOGAP: list[str] = [aa for aa in AMINO_ACIDS if aa != "-"]
 def _identity_matrix(n):
     return [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
 
+
 IDENT = _identity_matrix(len(AMINO_ACIDS))
 # BLOSUM62
 BLOSUM62 = [
-#   A   R   N   D   C   Q   E   G   H   I   L   K   M   F   P   S   T   W   Y   V   -
-  [ 4, -1, -2, -2,  0, -1, -1,  0, -2, -1, -1, -1, -1, -2, -1,  1,  0, -3, -2,  0,  0],  # A
-  [-1,  5,  0, -2, -3,  1,  0, -2,  0, -3, -2,  2, -1, -3, -2, -1, -1, -3, -2, -3,  0],  # R
-  [-2,  0,  6,  1, -3,  0,  0,  0,  1, -3, -3,  0, -2, -3, -2,  1,  0, -4, -2, -3,  0],  # N
-  [-2, -2,  1,  6, -3,  0,  2, -1, -1, -3, -4, -1, -3, -3, -1,  0, -1, -4, -3, -3,  0],  # D
-  [ 0, -3, -3, -3,  9, -3, -4, -3, -3, -1, -1, -3, -1, -2, -3, -1, -1, -2, -2, -1,  0],  # C
-  [-1,  1,  0,  0, -3,  5,  2, -2,  0, -3, -2,  1,  0, -3, -1,  0, -1, -2, -1, -2,  0],  # Q
-  [-1,  0,  0,  2, -4,  2,  5, -2,  0, -3, -3,  1, -2, -3, -1,  0, -1, -3, -2, -2,  0],  # E
-  [ 0, -2,  0, -1, -3, -2, -2,  6, -2, -4, -4, -2, -3, -3, -2,  0, -2, -2, -3, -3,  0],  # G
-  [-2,  0,  1, -1, -3,  0,  0, -2,  8, -3, -3, -1, -2, -1, -2, -1, -2, -2,  2, -3,  0],  # H
-  [-1, -3, -3, -3, -1, -3, -3, -4, -3,  4,  2, -3,  1,  0, -3, -2, -1, -3, -1,  3,  0],  # I
-  [-1, -2, -3, -4, -1, -2, -3, -4, -3,  2,  4, -2,  2,  0, -3, -2, -1, -2, -1,  1,  0],  # L
-  [-1,  2,  0, -1, -3,  1,  1, -2, -1, -3, -2,  5, -1, -3, -1,  0, -1, -3, -2, -2,  0],  # K
-  [-1, -1, -2, -3, -1,  0, -2, -3, -2,  1,  2, -1,  5,  0, -2, -1, -1, -1, -1,  1,  0],  # M
-  [-2, -3, -3, -3, -2, -3, -3, -3, -1,  0,  0, -3,  0,  6, -4, -2, -2,  1,  3, -1,  0],  # F
-  [-1, -2, -2, -1, -3, -1, -1, -2, -2, -3, -3, -1, -2, -4,  7, -1, -1, -4, -3, -2,  0],  # P
-  [ 1, -1,  1,  0, -1,  0,  0,  0, -1, -2, -2,  0, -1, -2, -1,  4,  1, -3, -2, -2,  0],  # S
-  [ 0, -1,  0, -1, -1, -1, -1, -2, -2, -1, -1, -1, -1, -2, -1,  1,  5, -2, -2,  0,  0],  # T
-  [-3, -3, -4, -4, -2, -2, -3, -2, -2, -3, -2, -3, -1,  1, -4, -3, -2, 11,  2, -3,  0],  # W
-  [-2, -2, -2, -3, -2, -1, -2, -3,  2, -1, -1, -2, -1,  3, -3, -2, -2,  2,  7, -1,  0],  # Y
-  [ 0, -3, -3, -3, -1, -2, -2, -3, -3,  3,  1, -2,  1, -1, -2, -2,  0, -3, -1,  4,  0],  # V
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0],  # -
+    #   A   R   N   D   C   Q   E   G   H   I   L   K   M   F   P   S   T   W   Y   V   -
+    [4, -1, -2, -2, 0, -1, -1, 0, -2, -1, -1, -1, -1, -2, -1, 1, 0, -3, -2, 0, 0],  # A
+    [-1, 5, 0, -2, -3, 1, 0, -2, 0, -3, -2, 2, -1, -3, -2, -1, -1, -3, -2, -3, 0],  # R
+    [-2, 0, 6, 1, -3, 0, 0, 0, 1, -3, -3, 0, -2, -3, -2, 1, 0, -4, -2, -3, 0],  # N
+    [-2, -2, 1, 6, -3, 0, 2, -1, -1, -3, -4, -1, -3, -3, -1, 0, -1, -4, -3, -3, 0],  # D
+    [0, -3, -3, -3, 9, -3, -4, -3, -3, -1, -1, -3, -1, -2, -3, -1, -1, -2, -2, -1, 0],  # C
+    [-1, 1, 0, 0, -3, 5, 2, -2, 0, -3, -2, 1, 0, -3, -1, 0, -1, -2, -1, -2, 0],  # Q
+    [-1, 0, 0, 2, -4, 2, 5, -2, 0, -3, -3, 1, -2, -3, -1, 0, -1, -3, -2, -2, 0],  # E
+    [0, -2, 0, -1, -3, -2, -2, 6, -2, -4, -4, -2, -3, -3, -2, 0, -2, -2, -3, -3, 0],  # G
+    [-2, 0, 1, -1, -3, 0, 0, -2, 8, -3, -3, -1, -2, -1, -2, -1, -2, -2, 2, -3, 0],  # H
+    [-1, -3, -3, -3, -1, -3, -3, -4, -3, 4, 2, -3, 1, 0, -3, -2, -1, -3, -1, 3, 0],  # I
+    [-1, -2, -3, -4, -1, -2, -3, -4, -3, 2, 4, -2, 2, 0, -3, -2, -1, -2, -1, 1, 0],  # L
+    [-1, 2, 0, -1, -3, 1, 1, -2, -1, -3, -2, 5, -1, -3, -1, 0, -1, -3, -2, -2, 0],  # K
+    [-1, -1, -2, -3, -1, 0, -2, -3, -2, 1, 2, -1, 5, 0, -2, -1, -1, -1, -1, 1, 0],  # M
+    [-2, -3, -3, -3, -2, -3, -3, -3, -1, 0, 0, -3, 0, 6, -4, -2, -2, 1, 3, -1, 0],  # F
+    [-1, -2, -2, -1, -3, -1, -1, -2, -2, -3, -3, -1, -2, -4, 7, -1, -1, -4, -3, -2, 0],  # P
+    [1, -1, 1, 0, -1, 0, 0, 0, -1, -2, -2, 0, -1, -2, -1, 4, 1, -3, -2, -2, 0],  # S
+    [0, -1, 0, -1, -1, -1, -1, -2, -2, -1, -1, -1, -1, -2, -1, 1, 5, -2, -2, 0, 0],  # T
+    [-3, -3, -4, -4, -2, -2, -3, -2, -2, -3, -2, -3, -1, 1, -4, -3, -2, 11, 2, -3, 0],  # W
+    [-2, -2, -2, -3, -2, -1, -2, -3, 2, -1, -1, -2, -1, 3, -3, -2, -2, 2, 7, -1, 0],  # Y
+    [0, -3, -3, -3, -1, -2, -2, -3, -3, 3, 1, -2, 1, -1, -2, -2, 0, -3, -1, 4, 0],  # V
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],  # -
 ]
+
 
 def _validate_alignment(alignment):
     if not alignment:
@@ -124,7 +145,7 @@ def _norm_01(score_list):
     return out
 
 
-def _freq_count(col, symbols, pc = 0.000001):
+def _freq_count(col, symbols, pc=0.000001):
     if pc != 0:
         freq_counts = [pc] * len(symbols)
     else:
@@ -139,7 +160,7 @@ def _freq_count(col, symbols, pc = 0.000001):
     return [x / total for x in freq_counts]
 
 
-def _js_divergence(col1, col2 = "", include_gaps_in_scoring = False):
+def _js_divergence(col1, col2="", include_gaps_in_scoring=False):
     symbols = AMINO_ACIDS if include_gaps_in_scoring else AMINO_ACIDS_NOGAP
     fc1 = _freq_count(col1, symbols, 0.001)
     if col2:
@@ -147,8 +168,26 @@ def _js_divergence(col1, col2 = "", include_gaps_in_scoring = False):
     else:
         # BLOSUM62 background
         fc2 = [
-            0.074, 0.052, 0.045, 0.054, 0.025, 0.034, 0.054, 0.074, 0.026, 0.068,
-            0.099, 0.058, 0.025, 0.047, 0.039, 0.057, 0.051, 0.013, 0.032, 0.073,
+            0.074,
+            0.052,
+            0.045,
+            0.054,
+            0.025,
+            0.034,
+            0.054,
+            0.074,
+            0.026,
+            0.068,
+            0.099,
+            0.058,
+            0.025,
+            0.047,
+            0.039,
+            0.057,
+            0.051,
+            0.013,
+            0.032,
+            0.073,
         ]
         if include_gaps_in_scoring:
             fc2 = fc2 + [0.001]
@@ -171,7 +210,7 @@ def _js_divergence(col1, col2 = "", include_gaps_in_scoring = False):
     return (1.0 - _gap_percentage(list(col1))) * d
 
 
-def _modified_jsd(col, gids_to_seqs, include_gaps_in_scoring = False):
+def _modified_jsd(col, gids_to_seqs, include_gaps_in_scoring=False):
     """Pairwise JSD across groups for multi-group correction.
 
     Returns (mean_normalized_jsd, max_normalized_jsd)."""
@@ -199,7 +238,9 @@ def _modified_jsd(col, gids_to_seqs, include_gaps_in_scoring = False):
     return mean_mirror_maxed_jsd, max_jsd
 
 
-def _cons_window_score(sdp_scores, alignment, window_len, lam, gids_to_seqs, include_gaps_in_scoring = False):
+def _cons_window_score(
+    sdp_scores, alignment, window_len, lam, gids_to_seqs, include_gaps_in_scoring=False
+):
     """Calculate the conservation (using JS-divergence) of each column in
     alignment and linearly combine the average conservation score over
     a window of size window_len on either side with the sdp_score.
@@ -218,7 +259,9 @@ def _cons_window_score(sdp_scores, alignment, window_len, lam, gids_to_seqs, inc
             col_string = "".join(col)
             jsd = _js_divergence(col_string, include_gaps_in_scoring=include_gaps_in_scoring)
             if len(gids_to_seqs) > 2:
-                mmm_jsd, max_jsd = _modified_jsd(col, gids_to_seqs, include_gaps_in_scoring=include_gaps_in_scoring)
+                mmm_jsd, max_jsd = _modified_jsd(
+                    col, gids_to_seqs, include_gaps_in_scoring=include_gaps_in_scoring
+                )
                 jsd *= mmm_jsd
             cons_scores.append(jsd)
 
@@ -245,7 +288,7 @@ def _cons_window_score(sdp_scores, alignment, window_len, lam, gids_to_seqs, inc
     return win_scores
 
 
-def _matrix_sum_pairs(groups, matrix = IDENT, include_gaps_in_scoring = False):
+def _matrix_sum_pairs(groups, matrix=IDENT, include_gaps_in_scoring=False):
     """GroupSim score"""
     # Within-group similarity
     sum_within = 0.0
@@ -363,8 +406,15 @@ def groupsim_original_scores(
             scores.append(None)
             continue
 
-        _, max_jsd = _modified_jsd(col, gids_to_seqs, include_gaps_in_scoring=include_gaps_in_scoring)
-        scores.append(_matrix_sum_pairs(groups, similarity_matrix, include_gaps_in_scoring=include_gaps_in_scoring) * max_jsd)
+        _, max_jsd = _modified_jsd(
+            col, gids_to_seqs, include_gaps_in_scoring=include_gaps_in_scoring
+        )
+        scores.append(
+            _matrix_sum_pairs(
+                groups, similarity_matrix, include_gaps_in_scoring=include_gaps_in_scoring
+            )
+            * max_jsd
+        )
 
     if map_scores_to_01:
         scores = _norm_01(scores)

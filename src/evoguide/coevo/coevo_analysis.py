@@ -44,7 +44,7 @@ _a2n = dict((a, n) for n, a in enumerate(ALPHABET))
 
 
 def _aa2int(x):
-    return _a2n.get(x, _a2n['-'])
+    return _a2n.get(x, _a2n["-"])
 
 
 def parse_fasta(filename):
@@ -80,10 +80,10 @@ def get_eff(msa, eff_cutoff=0.8):
 
     for r0 in range(0, N, B):
         r1 = min(N, r0 + B)
-        row = x[r0:r1]                                  # (B, L)
-        eq = (row[:, None, :] == x[None, :, :])         # (B, N, L) broadcasted
+        row = x[r0:r1]  # (B, L)
+        eq = row[:, None, :] == x[None, :, :]  # (B, N, L) broadcasted
         sim = np.count_nonzero(eq, axis=-1) / float(L)  # (B, N) Hamming similarity
-        cnt = (sim >= eff_cutoff).sum(axis=1)           # similar sequences per row
+        cnt = (sim >= eff_cutoff).sum(axis=1)  # similar sequences per row
         w[r0:r1] = 1.0 / cnt
 
     return w
@@ -103,7 +103,7 @@ def mk_msa(seqs, gap_cutoff=0.5, eff_cutoff=0.8):
         "v_idx": v_idx,
         "nrow": msa.shape[0],
         "ncol": msa.shape[1],
-        "ncol_ori": msa_ori.shape[1]
+        "ncol_ori": msa_ori.shape[1],
     }
 
 
@@ -207,16 +207,18 @@ def opt_adam(loss, name, var_list=None, lr=1.0, b1=0.9, b2=0.999, b_fix=False):
     return tf.group(opt)
 
 
-def GREMLIN(msa,
-            opt_iter=100,
-            opt_rate=1.0,
-            batch_size=None,
-            lam_v=0.01,
-            lam_w=0.01,
-            scale_lam_w=True,
-            v=None,
-            w=None,
-            ignore_gap=True):
+def GREMLIN(
+    msa,
+    opt_iter=100,
+    opt_rate=1.0,
+    batch_size=None,
+    lam_v=0.01,
+    lam_w=0.01,
+    scale_lam_w=True,
+    v=None,
+    w=None,
+    ignore_gap=True,
+):
     """Fit MRF (Markov Random Field) parameters given MSA."""
 
     # Reset TensorFlow graph
@@ -239,14 +241,12 @@ def GREMLIN(msa,
         ncat = STATES
 
     # V: 1-body term of MRF
-    V = tf.get_variable(name="V",
-                        shape=[ncol, ncat],
-                        initializer=tf.zeros_initializer)
+    V = tf.get_variable(name="V", shape=[ncol, ncat], initializer=tf.zeros_initializer)
 
     # W: 2-body term of MRF
-    W_tmp = tf.get_variable(name="W",
-                            shape=[ncol, ncat, ncol, ncat],
-                            initializer=tf.zeros_initializer)
+    W_tmp = tf.get_variable(
+        name="W", shape=[ncol, ncat, ncol, ncat], initializer=tf.zeros_initializer
+    )
 
     # Symmetrize W
     W = W_tmp + tf.transpose(W_tmp, [2, 3, 0, 1])
@@ -324,13 +324,12 @@ def GREMLIN(msa,
         def get_loss():
             return np.round(sess.run(loss, feed(True)) * msa["neff"], 2)
 
-
         print(f"Starting loss: {get_loss()}")
         for i in range(opt_iter):
             sess.run(opt, feed())
             # Print every 20 iterations or at the end
             if (i + 1) % 20 == 0 or (i + 1) == opt_iter:
-                print(f"Iteration {i+1}: loss = {get_loss()}")
+                print(f"Iteration {i + 1}: loss = {get_loss()}")
 
         # Save V and W parameters
         V_ = sess.run(V)
@@ -342,7 +341,7 @@ def GREMLIN(msa,
         "v": V_[:, :no_gap_states],
         "w": W_[:, :no_gap_states, :, :no_gap_states],
         "v_idx": msa["v_idx"],
-        "len": msa["ncol_ori"]
+        "len": msa["ncol_ori"],
     }
 
     return mrf
@@ -373,9 +372,10 @@ def get_mtx(mrf):
         "raw": raw,
         "apc": apc,
         "zscore": normalize(apc),
-        "len": mrf["len"]
+        "len": mrf["len"],
     }
     return mtx
+
 
 def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
     """The legacy ``gremlin_couplings.json`` object: per-AA-pair coupling z-scores.
@@ -386,7 +386,6 @@ def extract_gremlin_couplings(mrf, ref_seq, min_sep=1):
     the arrays this is built from, and the compact forms the reports use.
     """
     return compute_couplings(mrf, ref_seq, min_sep=min_sep).to_json_dict()
-
 
 
 def run_gremlin_analysis(
@@ -400,11 +399,11 @@ def run_gremlin_analysis(
     ignore_gap=True,
     min_sep=0,
     ref_name=None,
-    filter_on_ref=True
+    filter_on_ref=True,
 ):
     """
     Run complete GREMLIN analysis pipeline.
-    
+
     Parameters
     ----------
     fasta_path : str
@@ -429,7 +428,7 @@ def run_gremlin_analysis(
         Header of reference sequence. If None, uses first sequence (index 0)
     filter_on_ref : bool, optional
         If True, filter MSA to only columns where reference sequence has no gap (default True)
-    
+
     Returns
     -------
     pd.DataFrame
@@ -458,18 +457,18 @@ def run_gremlin_analysis(
 
     # Filter on reference if requested
     if filter_on_ref:
-        original_ncol = msa['ncol']
+        original_ncol = msa["ncol"]
         # Keep columns the reference can model: not a gap, and not a non-standard
         # character (X/B/Z...), which encodes as a gap anyway. Reference numbering
         # below still counts those as residues, so residue numbers keep following
         # the reference protein (docs/cli-quirks.md C2).
-        ref_no_gap_positions = [i for i in msa['v_idx'] if _aa2int(ref_seq[i]) != _a2n['-']]
+        ref_no_gap_positions = [i for i in msa["v_idx"] if _aa2int(ref_seq[i]) != _a2n["-"]]
         # Create mask for v_idx
-        mask = np.isin(msa['v_idx'], ref_no_gap_positions)
+        mask = np.isin(msa["v_idx"], ref_no_gap_positions)
         # Filter MSA
-        msa['msa'] = msa['msa'][:, mask]
-        msa['v_idx'] = msa['v_idx'][mask]
-        msa['ncol'] = msa['msa'].shape[1]
+        msa["msa"] = msa["msa"][:, mask]
+        msa["v_idx"] = msa["v_idx"][mask]
+        msa["ncol"] = msa["msa"].shape[1]
         print(f"Filtered MSA from {original_ncol} to {msa['ncol']} columns based on reference gaps")
 
     depth = alignment_depth(msa, ref_seq, ref_name, eff_cutoff, gap_cutoff, filter_on_ref)
@@ -480,10 +479,10 @@ def run_gremlin_analysis(
 
     # Check if filtered MSA is too large for GREMLIN
     _MAX_COLUMNS = 1800
-    ncol = msa['ncol']
+    ncol = msa["ncol"]
     if ncol > _MAX_COLUMNS:
-
-        print(f"""
+        print(
+            f"""
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!! ERROR: ALIGNMENT TOO LARGE TO PROCESS !!!
 !!!
@@ -498,20 +497,16 @@ def run_gremlin_analysis(
 !!!    - Reducing input MSA size
 !!!    - Strengthening gap filtering parameters
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-""", flush=True)
+""",
+            flush=True,
+        )
         raise ValueError(
             f"Filtered MSA has {ncol} columns, which exceeds the maximum of {_MAX_COLUMNS}. "
             f"Use --filter-on-ref to reduce alignment size."
         )
 
-
     mrf = GREMLIN(
-        msa,
-        lam_w=lam_w,
-        lam_v=lam_v,
-        opt_iter=opt_iter,
-        opt_rate=opt_rate,
-        ignore_gap=ignore_gap
+        msa, lam_w=lam_w, lam_v=lam_v, opt_iter=opt_iter, opt_rate=opt_rate, ignore_gap=ignore_gap
     )
 
     # Carried on the MRF so the pipeline can write data/alignment_depth.json and
@@ -531,7 +526,7 @@ def run_gremlin_analysis(
     # Filter by sequence separation and sort
     # One min_sep rule everywhere: keep pairs at least min_sep columns apart.
     # Stable sort: tied z-scores keep column-pair order (as in the browser engine).
-    top = pd_mtx.loc[(pd_mtx['msa_j'] - pd_mtx['msa_i']) >= min_sep].sort_values(
+    top = pd_mtx.loc[(pd_mtx["msa_j"] - pd_mtx["msa_i"]) >= min_sep].sort_values(
         "zscore", ascending=False, kind="stable"
     )
 
@@ -544,7 +539,7 @@ def run_gremlin_analysis(
     ref_pos = 0  # 1-based ungapped position in reference
 
     for msa_col in range(len(ref_seq)):
-        if ref_seq[msa_col] != '-':
+        if ref_seq[msa_col] != "-":
             ref_pos += 1
             msa_to_ref[msa_col + 1] = f"{ref_seq[msa_col]}{ref_pos}"  # 1-based MSA position
         else:
@@ -553,6 +548,5 @@ def run_gremlin_analysis(
     # Add reference position columns
     top["ref_i"] = top["msa_i"].map(lambda x: msa_to_ref.get(x, "-"))
     top["ref_j"] = top["msa_j"].map(lambda x: msa_to_ref.get(x, "-"))
-
 
     return top, mrf

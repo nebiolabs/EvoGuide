@@ -26,7 +26,7 @@ def _inject_before_closing_script(html, injection):
     idx = html.rfind(marker)
     if idx == -1:
         raise ValueError("Template does not contain a </script> tag for injection")
-    return f"{html[:idx]}{injection}\n{marker}{html[idx + len(marker):]}"
+    return f"{html[:idx]}{injection}\n{marker}{html[idx + len(marker) :]}"
 
 
 def _parse_fasta(text):
@@ -503,9 +503,7 @@ def generate_groupsim_builder_dashboard(
 
     # Validate ref_name if provided
     if ref_name is not None and ref_name not in fasta_info["headers"]:
-        raise ValueError(
-            f"Reference sequence '{ref_name}' not found in alignment. "
-        )
+        raise ValueError(f"Reference sequence '{ref_name}' not found in alignment. ")
 
     headers_json = script_json(fasta_info["headers"])
     sequences_json = script_json(fasta_info["sequences"])

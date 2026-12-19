@@ -617,8 +617,7 @@ mod tests {
         let (aln, _) =
             parse_alignment(b">q\nAC..DE\n>s\nACqwDE\n", Lowercase::Residue, None).unwrap();
         assert_eq!(aln.row(1), b"ACQWDE");
-        let (aln, rep) =
-            parse_alignment(b">a\nacd\n>b\nACD\n", Lowercase::Insert, None).unwrap();
+        let (aln, rep) = parse_alignment(b">a\nacd\n>b\nACD\n", Lowercase::Insert, None).unwrap();
         assert_eq!(aln.row(0), b"ACD");
         assert_eq!(rep.warnings.len(), 1);
     }

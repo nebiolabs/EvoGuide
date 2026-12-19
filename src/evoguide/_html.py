@@ -19,9 +19,7 @@ def script_json(value, **kwargs):
 def escape_script_text(json_text):
     """Apply the ``script_json`` escapes to JSON text that is already serialised."""
     return (
-        json_text.replace("<", "\\u003c")
-        .replace("\u2028", "\\u2028")
-        .replace("\u2029", "\\u2029")
+        json_text.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     )
 
 

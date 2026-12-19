@@ -34,13 +34,14 @@ VALID_ALIGNMENT_SYMBOLS = set(DISPLAY_ALIGNMENT_SYMBOLS)
 
 def _sanitize_alignment_sequence(sequence):
     return "".join(
-        residue if residue in VALID_ALIGNMENT_SYMBOLS else "-"
-        for residue in sequence.upper()
+        residue if residue in VALID_ALIGNMENT_SYMBOLS else "-" for residue in sequence.upper()
     )
+
 
 # =============================================================================
 # MSA class
 # =============================================================================
+
 
 class MSA:
     """Multiple Sequence Alignment."""
@@ -70,10 +71,10 @@ class MSA:
         return cls(sequences, names)
 
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _group_index_map(msa, groups):
     """Build {group_name: [seq_indices]} from a groups dict of {name: [seq_names]}."""
@@ -115,14 +116,21 @@ def _get_ref_seq(msa, ref_seq_name):
 # 1-D scoring
 # =============================================================================
 
-def score_1d(msa, groups, method=defaults.SCORING_METHOD,
-             similarity_matrix=defaults.SIMILARITY_MATRIX,
-             group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
-             column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
-             include_gaps_in_scoring=defaults.INCLUDE_GAPS_IN_SCORING,
-             cons_win_len=defaults.CONS_WIN_LEN, lamb=defaults.LAMB,
-             normalize=defaults.NORMALIZE_SCORES,
-             ref_seq_name=None, ref_positions_only=False):
+
+def score_1d(
+    msa,
+    groups,
+    method=defaults.SCORING_METHOD,
+    similarity_matrix=defaults.SIMILARITY_MATRIX,
+    group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
+    column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
+    include_gaps_in_scoring=defaults.INCLUDE_GAPS_IN_SCORING,
+    cons_win_len=defaults.CONS_WIN_LEN,
+    lamb=defaults.LAMB,
+    normalize=defaults.NORMALIZE_SCORES,
+    ref_seq_name=None,
+    ref_positions_only=False,
+):
     """
     Score every alignment column using GroupSim and return:
       - a DataFrame ranked by score (highest first)
@@ -156,7 +164,8 @@ def score_1d(msa, groups, method=defaults.SCORING_METHOD,
 
     if method == "original":
         raw_scores = _original_scores(
-            msa.sequences, gids_to_seqs,
+            msa.sequences,
+            gids_to_seqs,
             group_gap_cutoff=group_gap_cutoff,
             column_gap_cutoff=column_gap_cutoff,
             include_gaps_in_scoring=include_gaps_in_scoring,
@@ -167,7 +176,8 @@ def score_1d(msa, groups, method=defaults.SCORING_METHOD,
         )
     else:
         raw_scores = _mod_scores(
-            msa.sequences, gids_to_seqs,
+            msa.sequences,
+            gids_to_seqs,
             group_gap_cutoff=group_gap_cutoff,
             column_gap_cutoff=column_gap_cutoff,
             include_gaps_in_scoring=include_gaps_in_scoring,
@@ -181,11 +191,13 @@ def score_1d(msa, groups, method=defaults.SCORING_METHOD,
     rows = []
     for i, score in enumerate(raw_scores):
         if score is not None:
-            rows.append({
-                "msa_index": i + 1,
-                "jsd":       round(score, 4),
-                "score":     round(score, 4),
-            })
+            rows.append(
+                {
+                    "msa_index": i + 1,
+                    "jsd": round(score, 4),
+                    "score": round(score, 4),
+                }
+            )
 
     rows.sort(key=lambda r: r["score"], reverse=True)
     df = pd.DataFrame(rows)
@@ -228,12 +240,19 @@ def score_1d(msa, groups, method=defaults.SCORING_METHOD,
 # 2-D scoring
 # =============================================================================
 
-def score_2d(msa, groups,
-             group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
-             column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
-             cons_win_len=defaults.CONS_WIN_LEN, lamb=defaults.LAMB,
-             normalize=defaults.NORMALIZE_SCORES,
-             ref_seq_name=None, ref_positions_only=False, valid_positions=None):
+
+def score_2d(
+    msa,
+    groups,
+    group_gap_cutoff=defaults.GROUP_GAP_CUTOFF,
+    column_gap_cutoff=defaults.COLUMN_GAP_CUTOFF,
+    cons_win_len=defaults.CONS_WIN_LEN,
+    lamb=defaults.LAMB,
+    normalize=defaults.NORMALIZE_SCORES,
+    ref_seq_name=None,
+    ref_positions_only=False,
+    valid_positions=None,
+):
     """
     Score every pair of alignment columns and return a DataFrame ranked by score.
 
@@ -247,7 +266,8 @@ def score_2d(msa, groups,
     gids_to_seqs = _group_index_map(msa, groups)
 
     pair_scores = _2d_scores(
-        msa.sequences, gids_to_seqs,
+        msa.sequences,
+        gids_to_seqs,
         group_gap_cutoff=group_gap_cutoff,
         column_gap_cutoff=column_gap_cutoff,
         map_scores_to_01=normalize,
@@ -259,8 +279,7 @@ def score_2d(msa, groups,
     if valid_positions is not None:
         allowed = set(p - 1 for p in valid_positions)  # convert to 0-indexed
         pair_scores = {
-            (c1, c2): v for (c1, c2), v in pair_scores.items()
-            if c1 in allowed and c2 in allowed
+            (c1, c2): v for (c1, c2), v in pair_scores.items() if c1 in allowed and c2 in allowed
         }
 
     ref_seq = _get_ref_seq(msa, ref_seq_name)
@@ -279,7 +298,7 @@ def score_2d(msa, groups,
         row = {
             "msa_index": f"({msa1}, {msa2})",
             "ref_index": f"({ref1}, {ref2})" if ref1 is not None and ref2 is not None else None,
-            "score":     round(score, 4),
+            "score": round(score, 4),
         }
 
         # Per-group AA-pair counts as JSON {"XY": count}

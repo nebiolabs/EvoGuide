@@ -87,15 +87,13 @@ class AlignmentReport:
             )
         elif self.lowercase_chars:
             lines.append(
-                f"Treated {self.lowercase_chars:,} lower-case letters as residues "
-                f"(upper-cased)."
+                f"Treated {self.lowercase_chars:,} lower-case letters as residues (upper-cased)."
             )
-        lines.append(
-            f"Alignment: {self.n_sequences:,} sequences x {self.n_columns:,} columns."
-        )
+        lines.append(f"Alignment: {self.n_sequences:,} sequences x {self.n_columns:,} columns.")
         if self.nonstandard:
             shown = ", ".join(
-                f"{c}: {n:,}" for c, n in sorted(self.nonstandard.items(), key=lambda kv: -kv[1])[:5]
+                f"{c}: {n:,}"
+                for c, n in sorted(self.nonstandard.items(), key=lambda kv: -kv[1])[:5]
             )
             lines.append(
                 f"{self.nonstandard_total:,} non-standard character(s) will be treated "
@@ -213,7 +211,7 @@ def write_fasta(path, headers, sequences, width=0):
     for h, s in zip(headers, sequences):
         out.append(f">{h}")
         if width and width > 0:
-            out.extend(s[k:k + width] for k in range(0, len(s), width))
+            out.extend(s[k : k + width] for k in range(0, len(s), width))
         else:
             out.append(s)
     Path(path).write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -324,9 +322,7 @@ def _parse_records(text):
             current = []
         else:
             if current is None:
-                raise ValueError(
-                    f"sequence data appears before a FASTA header on line {line_no}"
-                )
+                raise ValueError(f"sequence data appears before a FASTA header on line {line_no}")
             current.append("".join(line.split()))
 
     if current is None:

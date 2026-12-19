@@ -16,10 +16,26 @@ from ..fasta import read_fasta
 
 
 AMINO_ACID_TO_INDEX = {
-    "A": 0, "C": 1, "D": 2, "E": 3, "F": 4,
-    "G": 5, "H": 6, "I": 7, "K": 8, "L": 9,
-    "M": 10, "N": 11, "P": 12, "Q": 13, "R": 14,
-    "S": 15, "T": 16, "V": 17, "W": 18, "Y": 19,
+    "A": 0,
+    "C": 1,
+    "D": 2,
+    "E": 3,
+    "F": 4,
+    "G": 5,
+    "H": 6,
+    "I": 7,
+    "K": 8,
+    "L": 9,
+    "M": 10,
+    "N": 11,
+    "P": 12,
+    "Q": 13,
+    "R": 14,
+    "S": 15,
+    "T": 16,
+    "V": 17,
+    "W": 18,
+    "Y": 19,
     "-": 20,
 }
 
@@ -114,33 +130,78 @@ def _write_pair_tables(df, output_dir, prefix):
     ff_path = output_dir / f"{prefix}_pairs_fully_filtered.csv"
 
     nonref_cols = [
-        "msa_i", "msa_j", "ref_i", "ref_j",
-        "ref_pair_aa", "ref_pair_count", "ref_pair_freq",
-        "ref_i_aa", "ref_i_count", "ref_i_freq",
-        "ref_j_aa", "ref_j_count", "ref_j_freq",
-        "nonref_pair_aa", "nonref_pair_count", "nonref_pair_freq",
-        "nonref_i_aa", "nonref_i_count", "nonref_i_freq",
-        "nonref_j_aa", "nonref_j_count", "nonref_j_freq",
+        "msa_i",
+        "msa_j",
+        "ref_i",
+        "ref_j",
+        "ref_pair_aa",
+        "ref_pair_count",
+        "ref_pair_freq",
+        "ref_i_aa",
+        "ref_i_count",
+        "ref_i_freq",
+        "ref_j_aa",
+        "ref_j_count",
+        "ref_j_freq",
+        "nonref_pair_aa",
+        "nonref_pair_count",
+        "nonref_pair_freq",
+        "nonref_i_aa",
+        "nonref_i_count",
+        "nonref_i_freq",
+        "nonref_j_aa",
+        "nonref_j_count",
+        "nonref_j_freq",
     ]
 
     pf_cols = [
-        "msa_i", "msa_j", "ref_i", "ref_j",
-        "ref_pair_aa", "ref_pair_count", "ref_pair_freq",
-        "ref_i_aa", "ref_i_count", "ref_i_freq",
-        "ref_j_aa", "ref_j_count", "ref_j_freq",
-        "nonref_pf_pair_aa", "nonref_pf_pair_count", "nonref_pf_pair_freq",
-        "nonref_pf_i_aa", "nonref_pf_i_count", "nonref_pf_i_freq",
-        "nonref_pf_j_aa", "nonref_pf_j_count", "nonref_pf_j_freq",
+        "msa_i",
+        "msa_j",
+        "ref_i",
+        "ref_j",
+        "ref_pair_aa",
+        "ref_pair_count",
+        "ref_pair_freq",
+        "ref_i_aa",
+        "ref_i_count",
+        "ref_i_freq",
+        "ref_j_aa",
+        "ref_j_count",
+        "ref_j_freq",
+        "nonref_pf_pair_aa",
+        "nonref_pf_pair_count",
+        "nonref_pf_pair_freq",
+        "nonref_pf_i_aa",
+        "nonref_pf_i_count",
+        "nonref_pf_i_freq",
+        "nonref_pf_j_aa",
+        "nonref_pf_j_count",
+        "nonref_pf_j_freq",
     ]
 
     ff_cols = [
-        "msa_i", "msa_j", "ref_i", "ref_j",
-        "ref_pair_aa", "ref_pair_count", "ref_pair_freq",
-        "ref_i_aa", "ref_i_count", "ref_i_freq",
-        "ref_j_aa", "ref_j_count", "ref_j_freq",
-        "nonref_ff_pair_aa", "nonref_ff_pair_count", "nonref_ff_pair_freq",
-        "nonref_ff_i_aa", "nonref_ff_i_count", "nonref_ff_i_freq",
-        "nonref_ff_j_aa", "nonref_ff_j_count", "nonref_ff_j_freq",
+        "msa_i",
+        "msa_j",
+        "ref_i",
+        "ref_j",
+        "ref_pair_aa",
+        "ref_pair_count",
+        "ref_pair_freq",
+        "ref_i_aa",
+        "ref_i_count",
+        "ref_i_freq",
+        "ref_j_aa",
+        "ref_j_count",
+        "ref_j_freq",
+        "nonref_ff_pair_aa",
+        "nonref_ff_pair_count",
+        "nonref_ff_pair_freq",
+        "nonref_ff_i_aa",
+        "nonref_ff_i_count",
+        "nonref_ff_i_freq",
+        "nonref_ff_j_aa",
+        "nonref_ff_j_count",
+        "nonref_ff_j_freq",
     ]
 
     nonref_df = df[nonref_cols].copy()
@@ -205,14 +266,11 @@ def process_fasta_to_pair_tables(
     filtered_msa = msa_dict["msa"]
     kept_indices = msa_dict["kept_indices"]
 
-    filtered_sequences = [
-        "".join(INDEX_TO_AMINO_ACID[aa] for aa in row) for row in filtered_msa
-    ]
+    filtered_sequences = ["".join(INDEX_TO_AMINO_ACID[aa] for aa in row) for row in filtered_msa]
     seq_array = np.array([list(seq) for seq in filtered_sequences])
 
     seq_length = seq_array.shape[1]
     reference_sequence = sequences[ref_idx]
-
 
     pair_records = []
 
@@ -240,24 +298,16 @@ def process_fasta_to_pair_tables(
             nonref_pf = {
                 pair: count
                 for pair, count in pair_counts.items()
-                if pair != ref_pair
-                and pair.split("/")[0] != ref_i
-                and pair.split("/")[1] != ref_j
+                if pair != ref_pair and pair.split("/")[0] != ref_i and pair.split("/")[1] != ref_j
             }
-            top_nonref_pf = (
-                max(nonref_pf.items(), key=lambda kv: kv[1]) if nonref_pf else None
-            )
+            top_nonref_pf = max(nonref_pf.items(), key=lambda kv: kv[1]) if nonref_pf else None
 
             nonref_ff = {
                 pair: count
                 for pair, count in pair_counts.items()
-                if pair != ref_pair
-                and ref_i not in pair
-                and ref_j not in pair
+                if pair != ref_pair and ref_i not in pair and ref_j not in pair
             }
-            top_nonref_ff = (
-                max(nonref_ff.items(), key=lambda kv: kv[1]) if nonref_ff else None
-            )
+            top_nonref_ff = max(nonref_ff.items(), key=lambda kv: kv[1]) if nonref_ff else None
 
             original_msa_i = int(kept_indices[i]) + 1
             original_msa_j = int(kept_indices[j]) + 1
@@ -283,34 +333,60 @@ def process_fasta_to_pair_tables(
                 "nonref_pair_freq": round((top_non_ref[1] / total_pairs) * 100, 1),
                 "nonref_i_aa": top_non_ref[0].split("/")[0],
                 "nonref_i_count": counts_i[top_non_ref[0].split("/")[0]],
-                "nonref_i_freq": round((counts_i[top_non_ref[0].split("/")[0]] / total_pairs) * 100, 1),
+                "nonref_i_freq": round(
+                    (counts_i[top_non_ref[0].split("/")[0]] / total_pairs) * 100, 1
+                ),
                 "nonref_j_aa": top_non_ref[0].split("/")[1],
                 "nonref_j_count": counts_j[top_non_ref[0].split("/")[1]],
-                "nonref_j_freq": round((counts_j[top_non_ref[0].split("/")[1]] / total_pairs) * 100, 1),
+                "nonref_j_freq": round(
+                    (counts_j[top_non_ref[0].split("/")[1]] / total_pairs) * 100, 1
+                ),
                 "nonref_pf_pair_aa": top_nonref_pf[0] if top_nonref_pf else None,
                 "nonref_pf_pair_count": top_nonref_pf[1] if top_nonref_pf else 0,
                 "nonref_pf_pair_freq": round((top_nonref_pf[1] / total_pairs) * 100, 1)
-                if top_nonref_pf else 0.0,
+                if top_nonref_pf
+                else 0.0,
                 "nonref_pf_i_aa": top_nonref_pf[0].split("/")[0] if top_nonref_pf else None,
-                "nonref_pf_i_count": counts_i[top_nonref_pf[0].split("/")[0]] if top_nonref_pf else 0,
-                "nonref_pf_i_freq": round((counts_i[top_nonref_pf[0].split("/")[0]] / total_pairs) * 100, 1)
-                if top_nonref_pf else 0.0,
+                "nonref_pf_i_count": counts_i[top_nonref_pf[0].split("/")[0]]
+                if top_nonref_pf
+                else 0,
+                "nonref_pf_i_freq": round(
+                    (counts_i[top_nonref_pf[0].split("/")[0]] / total_pairs) * 100, 1
+                )
+                if top_nonref_pf
+                else 0.0,
                 "nonref_pf_j_aa": top_nonref_pf[0].split("/")[1] if top_nonref_pf else None,
-                "nonref_pf_j_count": counts_j[top_nonref_pf[0].split("/")[1]] if top_nonref_pf else 0,
-                "nonref_pf_j_freq": round((counts_j[top_nonref_pf[0].split("/")[1]] / total_pairs) * 100, 1)
-                if top_nonref_pf else 0.0,
+                "nonref_pf_j_count": counts_j[top_nonref_pf[0].split("/")[1]]
+                if top_nonref_pf
+                else 0,
+                "nonref_pf_j_freq": round(
+                    (counts_j[top_nonref_pf[0].split("/")[1]] / total_pairs) * 100, 1
+                )
+                if top_nonref_pf
+                else 0.0,
                 "nonref_ff_pair_aa": top_nonref_ff[0] if top_nonref_ff else None,
                 "nonref_ff_pair_count": top_nonref_ff[1] if top_nonref_ff else 0,
                 "nonref_ff_pair_freq": round((top_nonref_ff[1] / total_pairs) * 100, 1)
-                if top_nonref_ff else 0.0,
+                if top_nonref_ff
+                else 0.0,
                 "nonref_ff_i_aa": top_nonref_ff[0].split("/")[0] if top_nonref_ff else None,
-                "nonref_ff_i_count": counts_i[top_nonref_ff[0].split("/")[0]] if top_nonref_ff else 0,
-                "nonref_ff_i_freq": round((counts_i[top_nonref_ff[0].split("/")[0]] / total_pairs) * 100, 1)
-                if top_nonref_ff else 0.0,
+                "nonref_ff_i_count": counts_i[top_nonref_ff[0].split("/")[0]]
+                if top_nonref_ff
+                else 0,
+                "nonref_ff_i_freq": round(
+                    (counts_i[top_nonref_ff[0].split("/")[0]] / total_pairs) * 100, 1
+                )
+                if top_nonref_ff
+                else 0.0,
                 "nonref_ff_j_aa": top_nonref_ff[0].split("/")[1] if top_nonref_ff else None,
-                "nonref_ff_j_count": counts_j[top_nonref_ff[0].split("/")[1]] if top_nonref_ff else 0,
-                "nonref_ff_j_freq": round((counts_j[top_nonref_ff[0].split("/")[1]] / total_pairs) * 100, 1)
-                if top_nonref_ff else 0.0,
+                "nonref_ff_j_count": counts_j[top_nonref_ff[0].split("/")[1]]
+                if top_nonref_ff
+                else 0,
+                "nonref_ff_j_freq": round(
+                    (counts_j[top_nonref_ff[0].split("/")[1]] / total_pairs) * 100, 1
+                )
+                if top_nonref_ff
+                else 0.0,
             }
 
             pair_records.append(record)

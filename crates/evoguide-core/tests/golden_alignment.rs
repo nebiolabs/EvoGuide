@@ -19,9 +19,7 @@ fn field(json: &str, key: &str) -> String {
         .find(&format!("\"{key}\":"))
         .unwrap_or_else(|| panic!("key {key} missing"));
     let rest = json[at + key.len() + 3..].trim_start();
-    let end = rest
-        .find([',', '\n'])
-        .unwrap_or(rest.len());
+    let end = rest.find([',', '\n']).unwrap_or(rest.len());
     rest[..end].trim().trim_matches('"').to_string()
 }
 
