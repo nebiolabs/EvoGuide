@@ -98,14 +98,6 @@ conda activate evoguide
 python -m pip install -e .
 ```
 
-## Install with Bioconda
-
-When the EvoGuide package is available from Bioconda, install it with:
-
-```bash
-conda install -c conda-forge -c bioconda evoguide
-```
-
 ## Containers
 
 `containers/evoguide.def` builds an Apptainer (Singularity) image with both
