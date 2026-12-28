@@ -1,6 +1,6 @@
 {
  "tool": "evoguide-coevo",
- "evoguide_version": "1.0.0",
+ "evoguide_version": "1.0.1",
  "inputs": {
   "alignment": "BLAT_ECOLX_aln.fasta",
   "structure": "1XPB.pdb"

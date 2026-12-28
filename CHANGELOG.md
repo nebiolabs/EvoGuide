@@ -10,6 +10,25 @@ which explains each change in detail.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
+A better coevolution example. Analysis results for a given alignment and options
+are the same as in 1.0.0.
+
+### Changed
+
+- The bundled coevolution example, and the web app's example button, now use
+  `BLAT_ECOLX_aln.fasta`, a diverse set of 450 beta-lactamase homologues
+  (N<sub>eff</sub>/L = 1.57), in place of the much shallower `1XPB_aln.fasta`
+  (0.004), whose predicted contacts were at chance level.
+- The example report embeds the 100 strongest coupling partners per residue
+  (`--couplings topk`), and `data/gremlin_couplings.npz` (about 83 MB) is no
+  longer kept in the repository.
+- Corrected the stated size of the embedded couplings in `--help` and the
+  documentation: about (20·L)² bytes, for example 28 MB at L = 276.
+
+## [1.0.0] - 2026-12-22
+
 First release. Earlier work was distributed only as the scripts in
 `coevolution/` and `groupsim/`. The "Changed" and "Fixed" sections list what is
 different from those scripts, including changes that alter results.
@@ -103,4 +122,6 @@ different from those scripts, including changes that alter results.
   header no longer gains a backslash on the single-site page (R8); `network.html`
   pins d3 to 7.9.0 (R6).
 
-[Unreleased]: https://github.com/nebiolabs/EvoGuide/commits/main
+[Unreleased]: https://github.com/nebiolabs/EvoGuide/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/nebiolabs/EvoGuide/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/nebiolabs/EvoGuide/releases/tag/v1.0.0
