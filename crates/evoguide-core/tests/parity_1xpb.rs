@@ -1,8 +1,11 @@
 //! Parity against the TensorFlow CLI on the bundled 1XPB example.
 //!
-//! Golden file: `examples/reports/coevo_1XPB_eff09/data/coevolution_contacts.csv`,
-//! produced by `evoguide-coevo` with default options. Runs only in release builds
-//! (`cargo test --release`); a debug build is too slow for 100 iterations.
+//! Golden file: `tests/fixtures/coevo/1xpb_coevolution_contacts.csv`, produced by
+//! `evoguide-coevo` with default options on `examples/alignments/coevo/1XPB_aln.fasta`.
+//! Both are regression fixtures, pinned here and deliberately independent of
+//! `examples/reports/`, which tracks whatever the worked example currently uses.
+//! Runs only in release builds (`cargo test --release`); a debug build is too slow
+//! for 100 iterations.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -16,7 +19,8 @@ fn repo() -> PathBuf {
 
 fn read_golden() -> Vec<((usize, usize), f64)> {
     let text = std::fs::read_to_string(
-        repo().join("examples/reports/coevo_1XPB_eff09/data/coevolution_contacts.csv"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/coevo/1xpb_coevolution_contacts.csv"),
     )
     .unwrap();
     text.lines()

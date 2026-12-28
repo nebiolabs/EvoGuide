@@ -1,4 +1,4 @@
-import xpbExampleUrl from "../../../examples/alignments/coevo/1XPB_aln.fasta?url";
+import blatExampleUrl from "../../../examples/alignments/coevo/BLAT_ECOLX_aln.fasta?url";
 import cbm9ExampleUrl from "../../../examples/alignments/groupsim/cbm9.ali?url";
 import { CancelledError, EngineClient } from "../engine/client";
 import type {
@@ -240,9 +240,9 @@ $<HTMLTextAreaElement>("coevo-paste").addEventListener("change", (e) => {
   if (t.trim()) loadCoevoText(t, "pasted-alignment.fasta");
 });
 $("coevo-demo").addEventListener("click", async () => {
-  setStatus("coevo", "Loading the 1XPB example…", 0);
-  const r = await fetch(xpbExampleUrl);
-  await loadCoevoText(await r.text(), "1XPB_aln.fasta");
+  setStatus("coevo", "Loading the beta-lactamase example…", 0);
+  const r = await fetch(blatExampleUrl);
+  await loadCoevoText(await r.text(), "BLAT_ECOLX_aln.fasta");
 });
 onFile("coevo-structure", async (f) => {
   coevo.structure = { text: await f.text(), name: f.name };

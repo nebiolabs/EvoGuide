@@ -117,14 +117,26 @@ The repository includes example alignments under
 [`examples/alignments/`](examples/alignments/),
 along with pre-generated HTML reports and result tables:
 
-- **Coevolution (1XPB beta-lactamase):**
-  [Alignment](examples/alignments/coevo/1XPB_aln.fasta),
+- **Coevolution (TEM-1 beta-lactamase):**
+  [Alignment](examples/alignments/coevo/BLAT_ECOLX_aln.fasta),
   [structure](examples/structures/1XPB.pdb) and
   [pre-generated report](examples/reports/coevo_1XPB_eff09/navigation.html). The report
   links to the coevolution dashboard, network view (with structure distances),
   single-site dashboard, and GroupSim builder. Its
   [result data](examples/reports/coevo_1XPB_eff09/data/) includes
-  coevolution contacts, GREMLIN couplings and structure distances.
+  coevolution contacts and structure distances.
+  `BLAT_ECOLX_aln.fasta` is a diversity-curated set of 450 beta-lactamase
+  homologues: every sequence survives the 0.9 identity reweighting, so
+  N<sub>eff</sub> = 450 and N<sub>eff</sub>/L = 1.57. Against the 1XPB
+  structure its top L/5 long-range predictions are all true contacts at 8 A,
+  and the top L are 78% correct against a 6% background.
+  `data/gremlin_couplings.npz` is not kept in the repository: the full tensor
+  is about 83 MB at this length. `examples/rebuild_examples.sh`, or the web
+  app, writes it.
+  [`1XPB_aln.fasta`](examples/alignments/coevo/1XPB_aln.fasta) is kept as the
+  fixture for `crates/evoguide-core/tests/parity_1xpb.rs`. It is a much
+  shallower set (N<sub>eff</sub>/L = 0.004) and predicts contacts at chance,
+  so it is a regression target, not a worked example.
 - **GroupSim (CBM9):**
   [Alignment](examples/alignments/groupsim/cbm9.ali),
   [groups](examples/alignments/groupsim/cbm9_groups.csv) and
@@ -235,8 +247,11 @@ most predicted pairs are likely noise, and the banner turns red; between 1 and
 the banner is amber.
 
 The single-site page embeds the per-residue coupling z-scores in compressed
-form: about 1.6 MB for a 263-residue reference, growing with the square of its
-length. For long alignments, `--couplings topk` keeps only the strongest
+form, at roughly one byte per z-score: about (20·L)² bytes, so 1 MB for a
+46-residue reference and 28 MB for a 276-residue one, growing with the square
+of the reference length. A shallow alignment packs much smaller than that,
+because almost all of its couplings come out near zero and compress away; do
+not read a small page as a sign that the fit went well. For long alignments, `--couplings topk` keeps only the strongest
 partners of each residue (`--couplings-topk`, default 100), and
 `--couplings none` leaves them out. Either way `data/gremlin_couplings.npz`
 holds every z-score as float32 (`scores[x, a, y, b]`, NaN for pairs that were

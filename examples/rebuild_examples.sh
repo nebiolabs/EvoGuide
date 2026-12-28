@@ -37,7 +37,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "== coevo_1XPB_eff09: TEM-1 beta-lactamase alignment and structure"
-evoguide-coevo examples/alignments/coevo/1XPB_aln.fasta \
+evoguide-coevo examples/alignments/coevo/BLAT_ECOLX_aln.fasta \
   --outdir "$work/coevo_1XPB_eff09" \
   --structure examples/structures/1XPB.pdb \
   --structure-chain A \
@@ -51,7 +51,8 @@ evoguide-coevo examples/alignments/coevo/1XPB_aln.fasta \
   --opt-rate 1.0 \
   --min-sep 0 \
   --filter-on-ref \
-  --couplings full
+  --couplings topk \
+  --couplings-topk 100
 
 echo "== groupsim_cbm9: CBM9 subfamilies 1 and 2, 1D scores only"
 evoguide-groupsim examples/alignments/groupsim/cbm9.ali \
@@ -68,10 +69,16 @@ evoguide-groupsim examples/alignments/groupsim/cbm9.ali \
 
 reports=(coevo_1XPB_eff09 groupsim_cbm9)
 
+# data/gremlin_couplings.npz always holds the full (20L)^2 tensor, which is
+# about 83 MB for this example: too large to keep in the repository, and this
+# one is derived, not an input. It is left out of examples/reports/ and of the
+# --check comparison; rerun this script, or the web app, to get it back.
+derived=(gremlin_couplings.npz)
+
 if [[ $mode == check ]]; then
   status=0
   for name in "${reports[@]}"; do
-    if diff -r -q "examples/reports/$name" "$work/$name"; then
+    if diff -r -q "${derived[@]/#/-x}" "examples/reports/$name" "$work/$name"; then
       echo "$name: identical"
     else
       status=1
@@ -83,5 +90,6 @@ fi
 for name in "${reports[@]}"; do
   rm -rf "examples/reports/$name"
   cp -R "$work/$name" "examples/reports/$name"
+  for f in "${derived[@]}"; do rm -f "examples/reports/$name/data/$f"; done
 done
 echo "Rebuilt: ${reports[*]/#/examples/reports/}"

@@ -51,8 +51,11 @@ whole window. Press it again, or Esc, to restore.
 - **Download report (.zip):** the same folder layout the CLI writes,
   `navigation.html`, the dashboards and `data/`.
 - **couplings** (CLI `--couplings`): what the downloaded single-site page
-  embeds. *all* keeps every coupling z-score, compressed (about 2 MB for
-  1XPB); *strongest per residue* keeps the given number of partners per
+  embeds. *all* keeps every coupling z-score, compressed to roughly one byte
+  per z-score, so about (20·L)² bytes: 28 MB for the beta-lactamase example
+  at L = 276, and much less for a shallow alignment, whose couplings are
+  mostly near zero. The app shows the figure next to the option before you
+  download. *strongest per residue* keeps the given number of partners per
   position and residue, for long alignments; *none* leaves them out. The zip
   always has `data/gremlin_couplings.npz` with every z-score.
 - **JSON** (CLI `--couplings-json`): also adds `data/gremlin_couplings.json`,

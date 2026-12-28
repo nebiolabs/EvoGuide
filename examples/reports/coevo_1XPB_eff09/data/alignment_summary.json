@@ -1,6 +1,6 @@
 {
- "n_sequences": 498,
- "n_columns": 620,
+ "n_sequences": 450,
+ "n_columns": 286,
  "policy": "residue",
  "requested": "auto",
  "format": "plain",
@@ -10,9 +10,7 @@
  "dot_chars": 0,
  "removed_columns": 0,
  "removed_chars": 0,
- "nonstandard": {
-  "X": 42
- },
+ "nonstandard": {},
  "warnings": [],
- "summary": "Alignment: 498 sequences x 620 columns.\n42 non-standard character(s) will be treated as gaps (X: 42)."
+ "summary": "Alignment: 450 sequences x 286 columns."
 }

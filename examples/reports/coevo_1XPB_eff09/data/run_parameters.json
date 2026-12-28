@@ -2,7 +2,7 @@
  "tool": "evoguide-coevo",
  "evoguide_version": "1.0.0",
  "inputs": {
-  "alignment": "1XPB_aln.fasta",
+  "alignment": "BLAT_ECOLX_aln.fasta",
   "structure": "1XPB.pdb"
  },
  "parameters": {
@@ -19,7 +19,7 @@
   "generate_pairwise": false,
   "structure_chain": "A",
   "structure_min_sep": 0,
-  "couplings": "full",
+  "couplings": "topk",
   "couplings_topk": 100,
   "couplings_json": false
  }

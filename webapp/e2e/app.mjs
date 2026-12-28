@@ -67,8 +67,20 @@ try {
   check((await page.textContent("#app-version")) === version, `footer shows EvoGuide ${version}`);
   await page.click("#coevo-demo");
   await page.waitForFunction(() => document.getElementById("coevo-status").textContent === "Ready.", null, { timeout: 120_000, polling: 500 });
-  console.log("preflight:", (await page.textContent("#coevo-preflight")).trim());
-  // The 1XPB demo has 42 X characters, which the analyses treat as gaps.
+  const preflight = (await page.textContent("#coevo-preflight")).trim();
+  console.log("preflight:", preflight);
+  // The beta-lactamase demo is a curated set with no non-standard characters;
+  // what it does show is a real alignment depth, so check the badge.
+  check(/moderate/.test(preflight), `alignment depth badge reports the demo's depth: ${preflight}`);
+
+  // Non-standard characters: the demo no longer carries any, so paste a small
+  // alignment with an X and check the note still reports it.
+  await page.$eval("#coevo-paste", (el, text) => {
+    el.closest("details")?.setAttribute("open", "");   // the paste box starts collapsed
+    el.value = text;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, ">q\nMKVLAX\n>h1\nMKVLAT\n>h2\nMK-LAT\n");
+  await page.waitForFunction(() => /non-standard/.test(document.getElementById("coevo-alignment-note").textContent), null, { timeout: 30_000, polling: 200 });
   check(/non-standard/.test(await page.textContent("#coevo-alignment-note")), "alignment note reports non-standard characters");
 
   // Lower-case handling: paste an A3M-style alignment (ragged, lower-case
@@ -151,10 +163,10 @@ try {
   f = await frameFor("Pairs");
   check((await f.evaluate(() => appState.csvData.none.length)) > 1000, "Pairs: tables loaded");
   f = await frameFor("GroupSim");
-  await f.fill("#groupFilterInput", "V59");
+  await f.fill("#groupFilterInput", "F149");
   await f.evaluate(() => addGroup());
   check((await f.evaluate(() => groups.length)) === 1, "GroupSim builder: group added (template fix)");
-  await f.fill("#groupFilterInput", "!V59");
+  await f.fill("#groupFilterInput", "!F149");
   await f.evaluate(() => addGroup());
   // Settings: 0 is honoured (it used to fall back to the default), out-of-range is refused.
   const gs = await f.evaluate(() => {
@@ -178,12 +190,12 @@ try {
              methodDiffers: original !== byDefault };
   });
   check(gs.rows > 10 && gs.same && gs.zeroDiffers && gs.refused && gs.methodDiffers, `GroupSim builder: settings ${JSON.stringify(gs)}`);
-  // A parenthesised filter that selects the same sequences as the first group (V59);
+  // A parenthesised filter that selects the same sequences as the first group (F149);
   // added, sized, then removed again.
   const paren = await f.evaluate(() => {
     const before = groups.length;
     document.getElementById("groupNameInput").value = "paren";
-    document.getElementById("groupFilterInput").value = "(V59 | V59) & !(!V59)";
+    document.getElementById("groupFilterInput").value = "(F149 | F149) & !(!F149)";
     addGroup();
     const added = groups.length === before + 1 && groups.at(-1).indices.length === groups[0].indices.length;
     if (added) removeGroup(groups.length - 1);
@@ -232,7 +244,7 @@ try {
     "data/run_parameters.json" in files &&
       sameRunAsExample(files["data/run_parameters.json"], "coevo_1XPB_eff09/data/run_parameters.json", {
         inputs: { structure: structure ? basename(structure) : null },
-        parameters: { generate_pairwise: true, couplings_json: true },
+        parameters: { generate_pairwise: true, couplings_json: true, couplings: "full" },
       }),
     "data/run_parameters.json records the run like the CLI",
   );
@@ -241,7 +253,10 @@ try {
     check(sameAsExample(files["data/structure_distances.csv"], "coevo_1XPB_eff09/data/structure_distances.csv"), "data/structure_distances.csv matches the CLI's byte for byte");
   const single = strFromU8(files["single_site_dashboard.html"]);
   check(single.includes('const PRELOADED_GREMLIN_COUPLINGS = {"format":"evoguide-couplings/1","encoding":"full"'), "zip single-site page embeds packed couplings like the CLI");
-  check(files["single_site_dashboard.html"].length < 10e6, `zip single-site page is small (${(files["single_site_dashboard.html"].length / 1e6).toFixed(1)} MB)`);
+  const embedMb = files["single_site_dashboard.html"].length / 1e6;
+  const jsonMb = files["data/gremlin_couplings.json"].length / 1e6;
+  check(files["single_site_dashboard.html"].length < files["data/gremlin_couplings.json"].length / 4,
+    `zip single-site page is far smaller than the raw JSON it replaces (${embedMb.toFixed(1)} MB vs ${jsonMb.toFixed(0)} MB)`);
   const fullPage = await decodedRows(files, "single_site_full.html");
   check(JSON.stringify(fullPage.rows) === JSON.stringify(inAppRows), "zip single-site page (full) decodes the same rows as the in-app view");
   check(fullPage.tableRows > 0, `zip single-site page (full) lists partners (${fullPage.tableRows} rows)`);

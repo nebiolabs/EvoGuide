@@ -541,7 +541,9 @@ def build_parser():
         choices=EMBED_MODES,
         default="full",
         help="What the single-site page embeds: every coupling z-score ('full', "
-        "compressed: about 1.6 MB at L = 263, growing as L²), only the "
+        "compressed to roughly one byte per z-score, so about (20·L)² bytes: "
+        "1 MB at L = 46, 28 MB at L = 276. A shallow alignment compresses much "
+        "smaller, because most of its couplings are near zero), only the "
         "--couplings-topk strongest partners of each residue ('topk', for "
         "long alignments), or none. data/gremlin_couplings.npz always "
         "holds the full set",
