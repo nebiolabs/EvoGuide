@@ -245,18 +245,22 @@ pub fn contacts_csv(contacts: &[Contact]) -> String {
     s
 }
 
-/// Reference-restricted, z-scored coupling tensor used by the single-site dashboard
-/// (`extract_gremlin_couplings`). Values are computed on demand from the MRF; only
-/// the normalisation constants are stored.
+/// z-scored coupling tensor used by the single-site dashboard
+/// (`extract_gremlin_couplings`), over every column GREMLIN modeled. Values are
+/// computed on demand from the MRF; only the normalisation constants are stored.
+///
+/// With `filter_on_ref` (the default) the modeled columns are exactly those where
+/// the reference has a residue; without it, reference-gap columns are kept too,
+/// with `ref_pos` 0 and `ref_aa` `-` (docs/cli-quirks.md C13).
 #[derive(Debug, Clone)]
 pub struct CouplingView {
-    /// Indices into the modeled columns that map to reference residues.
+    /// Index of each entry among the modeled columns.
     pub model_index: Vec<usize>,
     /// 1-based MSA column for each entry.
     pub msa_pos: Vec<usize>,
-    /// 1-based reference residue number.
+    /// 1-based reference residue number; 0 where the reference has a gap.
     pub ref_pos: Vec<usize>,
-    /// Reference residue letter.
+    /// Reference residue letter (`-` where the reference has a gap).
     pub ref_aa: Vec<u8>,
     pub min_sep: usize,
     pub mean: f64,
@@ -282,13 +286,14 @@ impl CouplingView {
             mean: 0.0,
             std: 0.0,
         };
+        // Every modeled column: dropping the reference-gap ones here would hide
+        // couplings GREMLIN fitted (docs/cli-quirks.md C13). `ref_number` is 0 at
+        // a gap, which `positions_json` writes as null.
         for (k, &c) in columns.iter().enumerate() {
-            if reference_row[c] != b'-' {
-                view.model_index.push(k);
-                view.msa_pos.push(c + 1);
-                view.ref_pos.push(ref_number[c]);
-                view.ref_aa.push(reference_row[c]);
-            }
+            view.model_index.push(k);
+            view.msa_pos.push(c + 1);
+            view.ref_pos.push(ref_number[c]);
+            view.ref_aa.push(reference_row[c]);
         }
         // Mean/std over the scored entries only: self-pairs and pairs excluded by
         // `min_sep` carry no coupling, so including their zeros would shift every
@@ -361,14 +366,19 @@ impl CouplingView {
         out
     }
 
-    /// `positions` array of `gremlin_couplings.json`.
+    /// `positions` array of `gremlin_couplings.json`. `refPos` is null where the
+    /// reference has a gap, as the pair tables leave `ref_i`/`ref_j` blank there.
     pub fn positions_json(&self) -> String {
         let items: Vec<String> = (0..self.len())
             .map(|k| {
+                let ref_pos = match self.ref_pos[k] {
+                    0 => "null".to_string(),
+                    p => p.to_string(),
+                };
                 format!(
                     "{{\"msaPos\":{},\"refPos\":{},\"refAA\":{}}}",
                     self.msa_pos[k],
-                    self.ref_pos[k],
+                    ref_pos,
                     json_str(&(self.ref_aa[k] as char).to_string())
                 )
             })
@@ -492,6 +502,36 @@ mod tests {
             assert!(mean.abs() < 1e-6, "min_sep {min_sep}: mean {mean}");
             assert!((sd - 1.0).abs() < 1e-6, "min_sep {min_sep}: sd {sd}");
         }
+    }
+
+    /// Without the reference filter, the modeled columns where the reference has
+    /// a gap stay in the coupling view (docs/cli-quirks.md C13).
+    #[test]
+    fn reference_gap_columns_are_kept() {
+        let l = 5;
+        let mrf = toy_mrf(l);
+        let columns: Vec<usize> = (0..l).map(|k| k * 2).collect();
+        // Reference gaps at the modeled columns 2 and 6 (entries 1 and 3).
+        let mut reference_row: Vec<u8> = (0..l * 2).map(|_| b'A').collect();
+        reference_row[2] = b'-';
+        reference_row[6] = b'-';
+        let view = CouplingView::new(&mrf, &columns, &reference_row, 0);
+        assert_eq!(view.len(), l);
+        assert_eq!(view.msa_pos, vec![1, 3, 5, 7, 9]);
+        // Reference numbering counts every non-gap column of the row, modeled or not.
+        assert_eq!(view.ref_pos, vec![1, 0, 4, 0, 7]);
+        assert_eq!(view.ref_aa, b"A-A-A");
+        // A gap column carries real couplings, and its refPos is JSON null.
+        assert!(view.zscore(&mrf, 1, 0, 3, 0).is_finite());
+        let json = view.positions_json();
+        assert!(
+            json.contains("{\"msaPos\":3,\"refPos\":null,\"refAA\":\"-\"}"),
+            "{json}"
+        );
+        assert!(
+            json.contains("{\"msaPos\":5,\"refPos\":4,\"refAA\":\"A\"}"),
+            "{json}"
+        );
     }
 
     /// min_sep means the same thing for contacts and for couplings.

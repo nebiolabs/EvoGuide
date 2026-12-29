@@ -10,6 +10,19 @@ which explains each change in detail.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--no-filter-on-ref` dropped modeled columns from the coupling export.**
+  The exported couplings kept only the columns where the reference has a
+  residue, whatever `--filter-on-ref` said, so columns GREMLIN had fitted were
+  missing from `data/gremlin_couplings.npz`, `data/gremlin_couplings.json` and
+  the single-site page. They are all there now, with `ref_pos` 0 (`refPos`
+  `null` in the JSON) and `ref_aa` `-` at a reference gap, like the blank
+  `ref_i`/`ref_j` of the pair tables. Output with the default
+  `--filter-on-ref` is unchanged; with `--no-filter-on-ref` the z-scores
+  change as well, because their mean and standard deviation now cover every
+  modeled pair (C13).
+
 ## [1.0.1] - 2026-12-28
 
 A better coevolution example. Analysis results for a given alignment and options

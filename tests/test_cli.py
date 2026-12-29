@@ -224,3 +224,29 @@ def test_coevo_small_run(monkeypatch, coevo, fixtures, tmp_path):
     args = coevo.build_parser().parse_args(["x.fasta"])
     coevo.apply_config(args, config_options(record))
     assert coevo.run_parameters(args) == params
+
+
+def test_coevo_no_filter_on_ref_exports_every_modeled_column(
+    monkeypatch, coevo, fixtures, tmp_path
+):
+    """--no-filter-on-ref keeps reference-gap columns in the .npz (cli-quirks C13)."""
+    np = pytest.importorskip("numpy")
+    out = tmp_path / "nofilt"
+    code = run(
+        monkeypatch, "evoguide-coevo", coevo.main, fixtures / "pairs" / "input.fasta",
+        "--outdir", out,
+        "--opt-iter", "2",
+        "--no-filter-on-ref",
+        "--couplings", "none",
+    )  # fmt: skip
+    assert code == 0
+
+    modeled = json.loads((out / "data" / "alignment_depth.json").read_text())["modeled_columns"]
+    with np.load(out / "data" / "gremlin_couplings.npz") as npz:
+        assert npz["scores"].shape == (modeled, 20, modeled, 20)
+        assert len(npz["msa_pos"]) == modeled
+        # The reference gaps among those columns are kept, numbered 0.
+        gaps = npz["ref_pos"] == 0
+        assert gaps.sum() > 0
+        assert (npz["ref_aa"][gaps] == "-").all()
+        assert (npz["ref_pos"][~gaps] > 0).all()

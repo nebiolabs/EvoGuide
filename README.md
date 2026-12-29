@@ -260,6 +260,11 @@ and `std`; open it with `numpy.load`). `--couplings-json` also writes the same
 values as `data/gremlin_couplings.json`, rounded to 3 decimals; that file is
 large (about 150 MB for 263 residues).
 
+The index `x` runs over the columns GREMLIN modeled. By default those are the
+columns where the reference has a residue; with `--no-filter-on-ref` they also
+include columns where the reference has a gap, and there `ref_pos` is 0 in the
+`.npz` (`refPos` is `null` in the JSON) and `ref_aa` is `-`.
+
 ### Alignment size
 
 GREMLIN's memory use grows with the square of the number of modeled columns

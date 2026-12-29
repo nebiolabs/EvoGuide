@@ -26,6 +26,12 @@ The browser engine writes the same payload (``webapp/src/reports/couplings.ts``)
 ``data/gremlin_couplings.npz`` holds the full tensor at float32 precision; the
 legacy ``data/gremlin_couplings.json`` (3 decimals, ``null`` for unscored pairs)
 is written only on request.
+
+Every column GREMLIN modeled is covered. With ``--filter-on-ref`` (the default)
+those are exactly the columns where the reference has a residue; with
+``--no-filter-on-ref`` they also include columns where the reference has a gap,
+and there ``refPos`` is ``null`` (0 in the ``.npz``) and ``refAA`` is ``'-'``
+(docs/cli-quirks.md C13).
 """
 
 from __future__ import annotations
@@ -48,11 +54,11 @@ NO_PARTNER = np.iinfo(np.uint32).max
 
 @dataclass
 class Couplings:
-    """Reference-restricted, z-scored GREMLIN couplings."""
+    """z-scored GREMLIN couplings, over every modeled column."""
 
-    msa_pos: np.ndarray  # (L,) 1-based MSA column of each reference position
-    ref_pos: np.ndarray  # (L,) 1-based reference residue number
-    ref_aa: str  # L reference letters
+    msa_pos: np.ndarray  # (L,) 1-based MSA column of each modeled column
+    ref_pos: np.ndarray  # (L,) 1-based reference residue number; 0 at a reference gap
+    ref_aa: str  # L reference letters ('-' at a reference gap)
     min_sep: int
     mean: float  # of the scored W entries
     std: float
@@ -63,9 +69,13 @@ class Couplings:
         return len(self.ref_aa)
 
     def positions(self):
-        """``positions`` of the JSON and the payload: ``[{msaPos, refPos, refAA}, ...]``."""
+        """``positions`` of the JSON and the payload: ``[{msaPos, refPos, refAA}, ...]``.
+
+        ``refPos`` is ``None`` where the reference has a gap, as the pair tables
+        leave ``ref_i``/``ref_j`` blank there (docs/cli-quirks.md T4, C13).
+        """
         return [
-            {"msaPos": int(m), "refPos": int(r), "refAA": aa}
+            {"msaPos": int(m), "refPos": int(r) if r else None, "refAA": aa}
             for m, r, aa in zip(self.msa_pos, self.ref_pos, self.ref_aa)
         ]
 
@@ -126,7 +136,11 @@ class Couplings:
     # ---- data files ----------------------------------------------------------
 
     def save_npz(self, path):
-        """``data/gremlin_couplings.npz``: the full tensor at float32 precision."""
+        """``data/gremlin_couplings.npz``: the full tensor at float32 precision.
+
+        One entry per modeled column. ``ref_pos`` is 0 and ``ref_aa`` ``'-'``
+        where the reference has a gap (only with ``--no-filter-on-ref``).
+        """
         np.savez_compressed(
             path,
             scores=self.z,
@@ -177,7 +191,12 @@ class Couplings:
 
 
 def compute_couplings(mrf, ref_seq, min_sep=1):
-    """Reference-restricted coupling z-scores from a GREMLIN MRF.
+    """Coupling z-scores from a GREMLIN MRF, over every column it modeled.
+
+    With ``--filter-on-ref`` (the default) the MRF holds only columns where the
+    reference has a residue, so that is what comes out. With
+    ``--no-filter-on-ref`` the reference-gap columns GREMLIN fitted are kept too,
+    numbered 0 and lettered ``'-'`` (docs/cli-quirks.md C13).
 
     Parameters
     ----------
@@ -194,7 +213,8 @@ def compute_couplings(mrf, ref_seq, min_sep=1):
     v_idx = mrf["v_idx"]
     ncol = w.shape[0]
 
-    # 1-based reference residue number of each non-gap reference column.
+    # 1-based reference residue number of each non-gap reference column; a
+    # column where the reference has a gap is left out, and numbered 0 below.
     ref_number = {}
     pos = 0
     for col, ch in enumerate(ref_seq):
@@ -202,19 +222,14 @@ def compute_couplings(mrf, ref_seq, min_sep=1):
             pos += 1
             ref_number[col] = pos
 
-    ref_indices, msa_pos, ref_pos, ref_aa = [], [], [], []
-    for k in range(ncol):
-        col = int(v_idx[k])
-        if col in ref_number:
-            ref_indices.append(k)
-            msa_pos.append(col + 1)
-            ref_pos.append(ref_number[col])
-            ref_aa.append(ref_seq[col])
-    ref_indices = np.array(ref_indices, dtype=int)
-    msa_pos = np.array(msa_pos, dtype=int)
+    columns = [int(v_idx[k]) for k in range(ncol)]
+    msa_pos = np.array([col + 1 for col in columns], dtype=int)
+    ref_pos = np.array([ref_number.get(col, 0) for col in columns], dtype=int)
+    ref_aa = "".join(ref_seq[col] for col in columns)
 
-    # Reference-only W sub-tensor (L, 20, L, 20), z-scored in place below.
-    z = w[np.ix_(ref_indices, np.arange(ncat), ref_indices, np.arange(ncat))].copy()
+    # The fitted W (L, 20, L, 20), z-scored in place below. A copy, in C order
+    # like the ``.npz`` the browser engine writes: the caller keeps its MRF.
+    z = np.array(w, order="C", copy=True)
 
     # Which position pairs are scored at all: not a self-pair, and at least
     # min_sep apart. Unscored pairs carry no coupling, so leaving their zeros in
@@ -237,13 +252,13 @@ def compute_couplings(mrf, ref_seq, min_sep=1):
         z /= std_w
     else:
         z[:] = 0.0
-    for x in range(len(ref_indices)):
+    for x in range(ncol):
         z[x][:, ~scored[x], :] = np.nan
 
     return Couplings(
         msa_pos=msa_pos,
-        ref_pos=np.array(ref_pos, dtype=int),
-        ref_aa="".join(ref_aa),
+        ref_pos=ref_pos,
+        ref_aa=ref_aa,
         min_sep=min_sep,
         mean=mean_w,
         std=std_w,

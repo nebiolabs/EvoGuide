@@ -203,3 +203,22 @@ test("coevolution fit exposes contacts and couplings", () => {
   assert.equal(full.scores.length, positions.length);
   assert.ok(Math.abs(full.scores[0][0][5][3] - row[5 * 20 + 3]) <= 0.0005 + 1e-9);
 });
+
+// Without the reference filter, every modeled column is exported, reference-gap
+// columns included, with refPos null there (docs/cli-quirks.md C13).
+test("couplings cover every modeled column without the reference filter", () => {
+  const job = new wasm.CoevoJob(bytes("groupsim/cbm9.fasta"));
+  job.configure(undefined, 0.5, 0.9, false, 0.01, 0.01, 2, 1.0, 0, 1800);
+  assert.equal(job.fit(() => true), true);
+  const positions = JSON.parse(job.couplingPositionsJson());
+  assert.equal(positions.length, job.modeledColumns);
+  const gaps = positions.filter((p) => p.refPos === null);
+  assert.ok(gaps.length > 0, "the reference has no gap among the modeled columns");
+  assert.ok(gaps.every((p) => p.refAA === "-"));
+  assert.ok(positions.filter((p) => p.refPos !== null).every((p) => p.refPos >= 1 && p.refAA !== "-"));
+  // A reference-gap column carries real couplings, not a hole.
+  const x = positions.findIndex((p) => p.refPos === null);
+  const row = job.couplingRow(x, 0);
+  assert.equal(row.length, positions.length * 20);
+  assert.ok(row.some(Number.isFinite));
+});

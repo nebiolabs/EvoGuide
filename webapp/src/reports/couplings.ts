@@ -1,7 +1,8 @@
-// Reference-restricted, z-scored GREMLIN couplings computed on demand from the
-// fitted upper-triangle W_tmp blocks (same rule as evoguide_core::coevo::CouplingView),
-// and the files and report payloads built from them. The packed payload and the
-// .npz match the CLI's (src/evoguide/coevo/couplings.py describes both).
+// z-scored GREMLIN couplings over every modeled column, computed on demand from
+// the fitted upper-triangle W_tmp blocks (same rule as
+// evoguide_core::coevo::CouplingView), and the files and report payloads built
+// from them. The packed payload and the .npz match the CLI's
+// (src/evoguide/coevo/couplings.py describes both).
 import { Zip, ZipDeflate, Zlib, strToU8 } from "fflate";
 import type { CouplingPayload } from "../engine/protocol";
 
@@ -69,7 +70,8 @@ function bytesOf(view: ArrayBufferView): Uint8Array {
 
 interface Position {
   msaPos: number;
-  refPos: number;
+  /** null where the reference has a gap (only with `--no-filter-on-ref`). */
+  refPos: number | null;
   refAA: string;
 }
 
@@ -280,7 +282,8 @@ export class CouplingStore {
     })());
     const ints = (values: number[]) => [bytesOf(Int32Array.from(values))];
     yield* array("msa_pos", "<i4", [n], ints(this.positions.map((p) => p.msaPos)));
-    yield* array("ref_pos", "<i4", [n], ints(this.positions.map((p) => p.refPos)));
+    // 0 where the reference has a gap, as the CLI's int32 `ref_pos` has it.
+    yield* array("ref_pos", "<i4", [n], ints(this.positions.map((p) => p.refPos ?? 0)));
     yield* array("ref_aa", "<U1", [n], [concat(this.positions.map((p) => utf32(p.refAA, 1)))]);
     yield* array("alphabet", `<U${ALPHABET.length}`, [], [utf32(ALPHABET, ALPHABET.length)]);
     yield* array("min_sep", "<i8", [], [bytesOf(BigInt64Array.of(BigInt(this.c.minSep)))]);
