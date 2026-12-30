@@ -10,6 +10,13 @@ which explains each change in detail.
 
 ## [Unreleased]
 
+### Changed
+
+- **Nothing is loaded from other sites any more.** `evoguide-coevo` writes d3
+  into `network.html` (about 280 kB) instead of linking to a CDN, so the page
+  works offline, as the web app's reports already did (R6). The web app serves
+  its own fonts instead of fetching them from Google Fonts.
+
 ### Fixed
 
 - **`--no-filter-on-ref` dropped modeled columns from the coupling export.**

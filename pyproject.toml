@@ -56,7 +56,7 @@ version = { attr = "evoguide.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-"evoguide.coevo"    = ["templates/*.html"]
+"evoguide.coevo"    = ["templates/*.html", "templates/*.js"]
 "evoguide.groupsim" = ["templates/*.html"]
 
 [tool.pytest.ini_options]

@@ -29,15 +29,22 @@ following third-party work.
   coevolution-based residue–residue contact predictions in a sequence- and
   structure-rich era. *PNAS* 110(39):15674–15679, 2013.
 
+### d3 (Mike Bostock)
+
+- File: `src/evoguide/coevo/templates/d3.min.js`
+  ([d3](https://d3js.org/) 7.9.0), inlined into every `network.html` report by
+  the command-line tool and the web app.
+- License: ISC. The notice is kept at the top of the file.
+
 ### Web app dependencies
 
-Bundled into the browser app (`webapp/`) and the HTML reports it generates:
+Bundled into the browser app (`webapp/`):
 
 | Package | License |
 | --- | --- |
-| [d3](https://d3js.org/) 7.9.0 (inlined in reports) | ISC |
 | [fflate](https://github.com/101arrowz/fflate) | MIT |
 | [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (`webapp/public/coi-serviceworker.min.js`) | MIT |
+| [DM Sans](https://github.com/googlefonts/dm-fonts) and [DM Mono](https://github.com/googlefonts/dm-mono) fonts, from [Fontsource](https://fontsource.org/) | OFL-1.1 |
 
 The Rust engine depends on [rayon](https://github.com/rayon-rs/rayon),
 [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) and

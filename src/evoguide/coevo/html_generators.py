@@ -29,6 +29,14 @@ def _inject_before_closing_script(html, injection):
     return f"{html[:idx]}{injection}\n{marker}{html[idx + len(marker) :]}"
 
 
+def _inline_d3(html, d3_path):
+    """Replace the template's ``<script src="d3.min.js">`` with d3 itself, so reports work offline."""
+    tag = '<script src="d3.min.js"></script>'
+    if tag not in html:
+        raise ValueError(f"Template does not contain {tag}")
+    return html.replace(tag, f"<script>\n{_load_template(d3_path)}</script>", 1)
+
+
 def _parse_fasta(text):
     headers, sequences = parse_fasta_text(text)
     return {
@@ -405,9 +413,9 @@ def generate_network_dashboard(
     filenames,
     output_path,
 ):
-    """Embed coevolution contacts and structure distances into the network dashboard template."""
+    """Embed d3, coevolution contacts and structure distances into the network dashboard template."""
 
-    template = _load_template(template_path)
+    template = _inline_d3(_load_template(template_path), Path(template_path).with_name("d3.min.js"))
 
     payload = {
         "contacts": contacts_csv_text,

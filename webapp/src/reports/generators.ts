@@ -1,10 +1,8 @@
 // TypeScript port of evoguide/coevo/html_generators.py and
-// evoguide/groupsim/html_generators.py. The report templates are imported from
-// the Python package, so the CLI and the web app share one copy.
-//
-// Intentional difference (docs/cli-quirks.md, R6): d3 is inlined instead of
-// loaded from a CDN. Both escape "<" in injected JSON (R7, `script_json` in
-// src/evoguide/_html.py).
+// evoguide/groupsim/html_generators.py. The report templates, and the d3 that
+// both inline into network.html, are imported from the Python package, so the
+// CLI and the web app share one copy. Both escape "<" in injected JSON
+// (docs/cli-quirks.md R7, `script_json` in src/evoguide/_html.py).
 import type { AlignmentDepth } from "../engine/protocol";
 import coevoTemplate from "../../../src/evoguide/coevo/templates/coevo_template.html?raw";
 import groupsimBuilderTemplate from "../../../src/evoguide/coevo/templates/groupsim_builder_template.html?raw";
@@ -16,8 +14,7 @@ import groupsim1dTemplate from "../../../src/evoguide/groupsim/templates/groupsi
 import groupsim2dTemplate from "../../../src/evoguide/groupsim/templates/groupsim_2d.html?raw";
 import groupsimNavTemplate from "../../../src/evoguide/groupsim/templates/navigation.html?raw";
 import popupTemplate from "../../../src/evoguide/groupsim/templates/pair_matrix_popup.html?raw";
-// d3 restricts deep imports through its package "exports"; import the file directly.
-import d3Source from "../../node_modules/d3-dist/dist/d3.min.js?raw";
+import d3Source from "../../../src/evoguide/coevo/templates/d3.min.js?raw";
 import { GENERATED_BY } from "./provenance";
 
 /** JSON for embedding inside a <script> element. */
@@ -71,11 +68,11 @@ function countCsvRows(csv: string): number {
   return Math.max(lines.length - 1, 0);
 }
 
+/** `_inline_d3` in html_generators.py. */
 function inlineD3(html: string): string {
-  return html.replace(
-    /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/d3@7\.9\.0\/dist\/d3\.min\.js"><\/script>/,
-    () => `<script>/* d3 v7.9.0 (ISC license) */\n${d3Source}</script>`,
-  );
+  const tag = '<script src="d3.min.js"></script>';
+  if (!html.includes(tag)) throw new Error(`Template does not contain ${tag}`);
+  return html.replace(tag, () => `<script>\n${d3Source}</script>`);
 }
 
 /** `depth`: the Neff/L record (`data/alignment_depth.json`), shown in a banner. */
